@@ -133,6 +133,19 @@ export function TimelinePreview({
     onChangeDate(nextDate);
   };
   const ownTasks = schedule.main.tasks;
+  // Beri satu slot kosong setelah jam mulai yang disarankan agar tombol
+  // "Tambah task" berada pada baris jamnya, termasuk saat jam itu berimpitan
+  // dengan batas linimasa.
+  const displaySegment = {
+    ...schedule.main,
+    endMinute:
+      nextStart === null
+        ? schedule.main.endMinute
+        : Math.max(
+            schedule.main.endMinute,
+            Math.ceil((nextStart + SLOT_MINUTES) / SLOT_MINUTES) * SLOT_MINUTES,
+          ),
+  };
 
   const projectSummaries = Object.values(
     ownTasks.reduce<
@@ -379,32 +392,22 @@ export function TimelinePreview({
         className="mt-5 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm sm:p-3 lg:p-4"
       >
         <SegmentGrid
-          segment={schedule.main}
+          segment={displaySegment}
           variant={variant}
           readOnly={readOnly}
+          nextStart={nextStart}
           onAddTask={onAddTask}
           onEditTask={onEditTask}
         />
 
-        {variant === "talent" && !readOnly ? (
-          nextStart === null ? (
-            <p
-              className="ml-[3.75rem] mt-3 rounded-xl border border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:ml-[4.5rem]"
-              role="status"
-            >
-              Task terakhir berlanjut melewati tengah malam dan tetap tampil di Daily Log tanggal ini
-              (ditandai +1).
-            </p>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onAddTask(nextStart)}
-              className="ml-[3.75rem] mt-3 flex h-12 w-[calc(100%-3.75rem)] items-center justify-center rounded-xl border border-dashed border-brand bg-white text-sm font-semibold text-brand transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:ml-[4.5rem] sm:w-[calc(100%-4.5rem)]"
-            >
-              <Plus size={18} className="mr-2" />
-              Tambah task mulai {formatClock(nextStart, ".")}
-            </button>
-          )
+        {variant === "talent" && !readOnly && nextStart === null ? (
+          <p
+            className="ml-[3.75rem] mt-3 rounded-xl border border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:ml-[4.5rem]"
+            role="status"
+          >
+            Task terakhir berlanjut melewati tengah malam dan tetap tampil di Daily Log tanggal ini
+            (ditandai +1).
+          </p>
         ) : null}
       </div>
 
@@ -493,16 +496,31 @@ function SegmentGrid({
   segment,
   variant,
   readOnly,
+  nextStart,
   onAddTask,
   onEditTask,
 }: {
   segment: TimelineSegment;
   variant: "talent" | "review";
   readOnly: boolean;
+  nextStart: number | null;
   onAddTask: (startMinute?: number) => void;
   onEditTask: (task: TaskDraft) => void;
 }) {
   const slots = Math.max(1, Math.round((segment.endMinute - segment.startMinute) / SLOT_MINUTES));
+  const addTaskRow =
+    nextStart === null
+      ? null
+      : Math.min(
+          slots,
+          Math.max(
+            1,
+            Math.floor(
+              (Math.ceil(nextStart / SLOT_MINUTES) * SLOT_MINUTES - segment.startMinute) /
+                SLOT_MINUTES,
+            ) + 1,
+          ),
+        );
   const hourMarks = (() => {
     const marks: Array<{ minute: number; label: string }> = [];
     for (let minute = segment.startMinute; minute < segment.endMinute; minute += 60) {
@@ -572,6 +590,17 @@ function SegmentGrid({
             variant={variant}
           />
         ))}
+        {variant === "talent" && !readOnly && nextStart !== null && addTaskRow !== null ? (
+          <button
+            type="button"
+            onClick={() => onAddTask(nextStart)}
+            className="z-20 col-span-full flex h-10 w-full items-center justify-center rounded-xl border border-dashed border-brand bg-white text-sm font-semibold text-brand transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            style={{ gridRow: `${addTaskRow} / span 1` }}
+          >
+            <Plus size={18} className="mr-2" />
+            Tambah task mulai {formatClock(nextStart, ".")}
+          </button>
+        ) : null}
       </div>
     </div>
   );

@@ -135,7 +135,7 @@ describe("TimelinePreview", () => {
     expect(screen.getByText("03.00 (+1)")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Tambah task mulai 20.00" }),
-    ).toBeInTheDocument();
+    ).toHaveStyle({ gridRow: "1 / span 1" });
   });
 
   it("menyatukan task yang mulai sebelum jam kerja dalam satu blok", () => {
@@ -163,6 +163,53 @@ describe("TimelinePreview", () => {
     await user.click(screen.getByRole("button", { name: "Tambah task pukul 09:30" }));
 
     expect(onAddTask).toHaveBeenCalledWith(570);
+  });
+
+  it("menaruh tombol Tambah task pada baris jam mulai berikutnya", async () => {
+    const user = userEvent.setup();
+    const onAddTask = vi.fn();
+    renderTimeline({
+      onAddTask,
+      savedTasks: [
+        {
+          project: "Alpha",
+          projectColor: "blue",
+          ticket: "",
+          startTime: "08:00",
+          durationMinutes: 60,
+          type: "Development",
+          summary: "Menyelesaikan fitur",
+          workStatus: "BERJALAN",
+        },
+      ],
+    });
+
+    const addButton = screen.getByRole("button", { name: "Tambah task mulai 09.00" });
+    expect(addButton).toHaveStyle({ gridRow: "3 / span 1" });
+
+    await user.click(addButton);
+    expect(onAddTask).toHaveBeenCalledWith(540);
+  });
+
+  it("tetap menaruh tombol Tambah task pada baris jam ketika jam itu adalah batas linimasa", () => {
+    renderTimeline({
+      savedTasks: [
+        {
+          project: "Alpha",
+          projectColor: "blue",
+          ticket: "",
+          startTime: "08:00",
+          durationMinutes: 540,
+          type: "Development",
+          summary: "Menyelesaikan fitur",
+          workStatus: "BERJALAN",
+        },
+      ],
+    });
+
+    expect(screen.getByRole("button", { name: "Tambah task mulai 17.00" })).toHaveStyle({
+      gridRow: "19 / span 1",
+    });
   });
 
   it("menampilkan task dini hari milik tanggal itu sebagai task yang dapat diedit", () => {
