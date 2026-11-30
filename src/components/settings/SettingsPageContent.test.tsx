@@ -66,6 +66,35 @@ describe("SettingsPageContent", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Pengaturan berhasil disimpan.");
   });
 
+  it("menyimpan shift malam yang melewati tengah malam", async () => {
+    const user = userEvent.setup();
+    render(<SettingsPageContent />);
+
+    await waitFor(() => expect(screen.getByLabelText("Jam mulai")).toHaveValue("08:00"));
+
+    fireEvent.change(screen.getByLabelText("Jam mulai"), { target: { value: "20:00" } });
+    fireEvent.change(screen.getByLabelText("Jam selesai"), { target: { value: "03:00" } });
+    expect(screen.getByText(/Shift malam terdeteksi/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Simpan pengaturan" }));
+
+    await waitFor(() => {
+      expect(settingsService.updateSettings).toHaveBeenCalledWith({
+        workStart: "20:00",
+        workEnd: "03:00",
+        onboarded: false,
+      });
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent("Pengaturan berhasil disimpan.");
+  });
+
+  it("tidak menampilkan catatan shift malam untuk jam kerja normal", async () => {
+    render(<SettingsPageContent />);
+
+    await waitFor(() => expect(screen.getByLabelText("Jam mulai")).toHaveValue("08:00"));
+    expect(screen.queryByText(/Shift malam terdeteksi/)).not.toBeInTheDocument();
+  });
+
   it("menampilkan catatan untuk shift malam", async () => {
     render(<SettingsPageContent />);
 

@@ -14,7 +14,7 @@ import {
   type ErrorItem,
 } from "@/lib/errorItems";
 import { logger } from "@/lib/logger";
-import { toMinutes } from "@/lib/taskTime";
+import { formatClock, MINUTES_PER_DAY, toMinutes } from "@/lib/taskTime";
 import type {
   ContinueTask,
   DurationOption,
@@ -31,6 +31,9 @@ type TaskFormProps = {
   onFieldChange?: (field: TaskFormField) => void;
   initialTask?: TaskDraft | null;
   initialStartTime?: string;
+  /** Jam kerja pengguna; dipakai untuk menyesuaikan peringatan waktu. */
+  workStart?: string;
+  workEnd?: string;
   continueTasks?: ContinueTask[];
   projects: ProjectOption[];
   taskTypes: TaskTypeOption[];
@@ -97,6 +100,8 @@ export function TaskForm({
   onFieldChange,
   initialTask,
   initialStartTime,
+  workStart = "08:00",
+  workEnd = "17:00",
   continueTasks = [],
   projects,
   taskTypes,
@@ -138,11 +143,35 @@ export function TaskForm({
     ? Number(customDuration)
     : selectedDuration ? Number(selectedDuration) : Number.NaN;
   const startMinutes = toMinutes(startTime);
-  const outsideWorkHours = Number.isFinite(startMinutes) && (
-    startMinutes < 8 * 60
-    || startMinutes >= 17 * 60
-    || (Number.isFinite(durationMinutes) && startMinutes + durationMinutes > 17 * 60)
-  );
+  // Jam pada input hanya 00.00-23.59. Bila task aslinya memang dimulai setelah
+  // tengah malam tanggal Daily Log, pertahankan hari tambahannya saat disimpan.
+  const startDayOffset = initialTask?.startMinute != null
+    && Number.isFinite(initialTask.startMinute)
+    && initialTask.startMinute >= MINUTES_PER_DAY
+    ? MINUTES_PER_DAY
+    : 0;
+  const absoluteStartMinute = Number.isFinite(startMinutes)
+    ? startMinutes + startDayOffset
+    : Number.NaN;
+  const workStartMinute = toMinutes(workStart);
+  const workEndMinute = toMinutes(workEnd);
+  const overnightWorkday = Number.isFinite(workStartMinute)
+    && Number.isFinite(workEndMinute)
+    && workEndMinute <= workStartMinute;
+  const workEndAbsolute = overnightWorkday
+    ? workEndMinute + MINUTES_PER_DAY
+    : workEndMinute;
+  const taskEndMinute = Number.isFinite(durationMinutes)
+    ? startMinutes + durationMinutes
+    : startMinutes;
+  const insideWorkHours = overnightWorkday
+    ? (startMinutes >= workStartMinute && taskEndMinute <= workEndAbsolute)
+      || (startMinutes <= workEndMinute && taskEndMinute <= workEndMinute)
+    : startMinutes >= workStartMinute && taskEndMinute <= workEndMinute;
+  const outsideWorkHours = Number.isFinite(startMinutes)
+    && Number.isFinite(workStartMinute)
+    && Number.isFinite(workEndMinute)
+    && !insideWorkHours;
 
   const validationErrors = loading
     ? {}
@@ -302,6 +331,7 @@ export function TaskForm({
       projectColor: selectedProject.color || "blue",
       ticket: ticket.trim(),
       startTime,
+      startMinute: Number.isFinite(absoluteStartMinute) ? absoluteStartMinute : undefined,
       durationMinutes,
       type: selectedType.name,
       summary: summary.trim(),
@@ -403,7 +433,7 @@ export function TaskForm({
       </div>
       {outsideWorkHours ? (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">
-          Peringatan: Waktu task berada di luar jam kerja normal (08.00–17.00). Task tetap bisa disimpan dan akan ditampilkan pada baris jam yang sesuai.
+          Peringatan: Waktu task berada di luar jam kerja normal ({formatWorkHourRange(workStart, workEnd)}). Task tetap bisa disimpan dan akan ditampilkan pada baris jam yang sesuai.
         </p>
       ) : null}
       {Number.isFinite(durationMinutes) && durationMinutes >= 240 ? (
@@ -564,6 +594,16 @@ function validateDuration(selection: string, customDuration: string) {
 function normalizeFormField(field: string): TaskFormField | undefined {
   if (fieldOrder.includes(field as TaskFormField)) return field as TaskFormField;
   return apiFieldMap[field];
+}
+
+function formatWorkHourRange(start: string, end: string) {
+  const startMinute = toMinutes(start);
+  if (!Number.isFinite(startMinute) || !Number.isFinite(toMinutes(end))) return `${start}–${end}`;
+  const endMinute = toMinutes(end);
+  const crossesMidnight = Number.isFinite(startMinute)
+    && Number.isFinite(endMinute)
+    && endMinute <= startMinute;
+  return `${formatClock(startMinute, ".")}–${formatClock(endMinute, ".")}${crossesMidnight ? " (+1)" : ""}`;
 }
 
 function withFieldLabel(item: ErrorItem, field: TaskFormField | undefined): ErrorItem {

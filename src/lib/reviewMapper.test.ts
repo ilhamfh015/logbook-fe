@@ -66,7 +66,7 @@ describe("taskFromDto", () => {
     });
   });
 
-  it("membungkus jam tampilan lewat tengah malam dan mempertahankan menit absolut untuk spill", () => {
+  it("membungkus jam tampilan dan mempertahankan menit absolut untuk task lewat tengah malam", () => {
     const task = taskFromDto({
       project: "Alpha",
       color: "#123456",
@@ -79,10 +79,10 @@ describe("taskFromDto", () => {
 
     expect(task.startTime).toBe("00:30");
     expect(task.startMinute).toBe(1470);
-    expect(buildDaySchedule([], [task]).early?.tasks[0]).toMatchObject({
-      start: 30,
-      end: 90,
-      spill: true,
+    expect(buildDaySchedule([task]).main.tasks[0]).toMatchObject({
+      start: 1470,
+      end: 1530,
+      crossesMidnight: true,
     });
   });
 

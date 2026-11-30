@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import { Download, Upload, Info, FileSpreadsheet } from "lucide-react";
+import { Download, Upload } from "lucide-react";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { ImportResult } from "@/components/admin/ImportResult";
@@ -94,6 +94,15 @@ export default function PenggunaPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  const handleFinish = () => {
+    setSelectedFile(null);
+    setErrorMessage("");
+    setImportResult(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
   };
 
   if (authLoading) {

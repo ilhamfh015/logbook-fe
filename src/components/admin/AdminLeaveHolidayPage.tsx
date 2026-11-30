@@ -387,7 +387,8 @@ export function AdminLeaveHolidayPage() {
             <h3 className="text-sm font-bold text-ink">Tambah cuti</h3>
             <Field label="Talent" htmlFor="leave-user">
               <Select
-                id="leave-user"
+                inputId="leave-user"
+                aria-label="Talent"
                 options={talents.map((t) => ({ value: String(t.id), label: t.full_name }))}
                 value={talents.find((t) => String(t.id) === leaveUserId) ? { value: leaveUserId, label: talents.find((t) => String(t.id) === leaveUserId)!.full_name } : null}
                 onChange={(option) => setLeaveUserId(option ? option.value : "")}
