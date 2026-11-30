@@ -570,7 +570,7 @@ function SegmentGrid({
                   type="button"
                   aria-label={`Tambah task pukul ${formatClock(slotStart)}${slotStart >= MINUTES_PER_DAY ? " (+1)" : ""}`}
                   onClick={() => onAddTask(slotStart)}
-                  disabled={readOnly || slotStart >= MINUTES_PER_DAY}
+                  disabled={readOnly}
                   className={`col-span-full h-full border-t border-slate-100 bg-transparent text-left ${
                     readOnly
                       ? "cursor-not-allowed"

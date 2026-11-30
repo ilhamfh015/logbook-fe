@@ -32,6 +32,8 @@ type TaskFormProps = {
   onFieldChange?: (field: TaskFormField) => void;
   initialTask?: TaskDraft | null;
   initialStartTime?: string;
+  /** Menit absolut saat form dibuka dari slot linimasa setelah tengah malam. */
+  initialStartMinute?: number;
   /** Jam kerja pengguna; dipakai untuk menyesuaikan peringatan waktu. */
   workStart?: string;
   workEnd?: string;
@@ -101,6 +103,7 @@ export function TaskForm({
   onFieldChange,
   initialTask,
   initialStartTime,
+  initialStartMinute,
   workStart = "08:00",
   workEnd = "17:00",
   continueTasks = [],
@@ -147,9 +150,10 @@ export function TaskForm({
   const startMinutes = toMinutes(startTime);
   // Jam pada input hanya 00.00-23.59. Bila task aslinya memang dimulai setelah
   // tengah malam tanggal Daily Log, pertahankan hari tambahannya saat disimpan.
-  const startDayOffset = initialTask?.startMinute != null
-    && Number.isFinite(initialTask.startMinute)
-    && initialTask.startMinute >= MINUTES_PER_DAY
+  const suggestedStartMinute = initialTask?.startMinute ?? initialStartMinute;
+  const startDayOffset = suggestedStartMinute != null
+    && Number.isFinite(suggestedStartMinute)
+    && suggestedStartMinute >= MINUTES_PER_DAY
     ? MINUTES_PER_DAY
     : 0;
   const absoluteStartMinute = Number.isFinite(startMinutes)

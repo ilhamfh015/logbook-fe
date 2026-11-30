@@ -38,6 +38,7 @@ export function TaskShowcase() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [startTime, setStartTime] = useState("08:00");
+  const [startMinute, setStartMinute] = useState<number | undefined>();
   const [savedTasks, setSavedTasks] = useState<TaskFormDraft[]>([]);
   const [editingTask, setEditingTask] = useState<TaskFormDraft | null>(null);
   const [dailyLogId, setDailyLogId] = useState<number | null>(null);
@@ -286,6 +287,7 @@ export function TaskShowcase() {
     }
     const suggestedStartTime = minute != null ? formatClock(minute) : workStart;
     setStartTime(suggestedStartTime);
+    setStartMinute(minute);
     logger.info("Membuka form task baru", {
       date: formatDate(selectedDate),
       startTime: suggestedStartTime,
@@ -610,9 +612,10 @@ export function TaskShowcase() {
         {dailyLogMissing ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">Daily Log untuk tanggal ini belum tersedia. Setelah Daily Log dibuat, task dapat ditambahkan.</p> : null}
         {lookupError ? <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{lookupError}</p> : null}
         <TaskForm
-          key={editingTask?.id ?? `new-task-${startTime}`}
+          key={editingTask?.id ?? `new-task-${startMinute ?? startTime}`}
           initialTask={editingTask}
           initialStartTime={startTime}
+          initialStartMinute={editingTask ? undefined : startMinute}
           workStart={workStart}
           workEnd={workEnd}
           continueTasks={editingTask ? [] : continueTasks}
@@ -704,6 +707,7 @@ function toTaskDraft(task: DailyLog["tasks"][number], projects: ProjectOption[],
     projectColor: project?.color ?? "blue",
     ticket: task.ticket ?? "",
     startTime: task.startTime.slice(0, 5),
+    startMinute: task.startMinute,
     durationMinutes: task.durationMinutes,
     type: typeName,
     summary: task.summary ?? "",

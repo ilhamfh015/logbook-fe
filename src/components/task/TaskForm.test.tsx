@@ -179,6 +179,30 @@ describe("TaskForm", () => {
     }));
   });
 
+  it("mempertahankan hari tambahan saat membuat task dari slot setelah tengah malam", async () => {
+    const onSave = vi.fn(async () => undefined);
+    const { user } = renderTaskForm(onSave, {
+      initialStartTime: "00:30",
+      initialStartMinute: 24 * 60 + 30,
+      workStart: "20:00",
+      workEnd: "03:00",
+    });
+
+    expect(screen.getByLabelText(/Mulai/)).toHaveValue("00:30");
+
+    await user.click(screen.getByRole("button", { name: "Alpha" }));
+    await user.click(screen.getByRole("button", { name: "Development" }));
+    await user.selectOptions(screen.getByRole("combobox"), "30");
+    await user.type(screen.getByRole("textbox", { name: /Ringkasan dan hasil/ }), "Pekerjaan shift malam.");
+    await user.click(screen.getByRole("button", { name: "Simpan task" }));
+
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      startTime: "00:30",
+      startMinute: 24 * 60 + 30,
+      durationMinutes: 30,
+    }));
+  });
+
   it("fills project, ticket, and type from a continue suggestion", async () => {
     const { user } = renderTaskForm(undefined, {
       continueTasks: [

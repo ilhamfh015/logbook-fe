@@ -138,6 +138,22 @@ describe("TimelinePreview", () => {
     ).toHaveStyle({ gridRow: "1 / span 1" });
   });
 
+  it("mengizinkan tambah task pada slot setelah tengah malam untuk shift malam", async () => {
+    const user = userEvent.setup();
+    const onAddTask = vi.fn();
+    renderTimeline({
+      onAddTask,
+      workStartMinute: 20 * 60,
+      workEndMinute: 3 * 60,
+    });
+
+    const slot = screen.getByRole("button", { name: "Tambah task pukul 00:00 (+1)" });
+    expect(slot).toBeEnabled();
+
+    await user.click(slot);
+    expect(onAddTask).toHaveBeenCalledWith(24 * 60);
+  });
+
   it("menyatukan task yang mulai sebelum jam kerja dalam satu blok", () => {
     renderTimeline({
       savedTasks: [
