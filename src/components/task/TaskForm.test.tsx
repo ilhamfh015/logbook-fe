@@ -72,6 +72,44 @@ describe("TaskForm", () => {
     }));
   });
 
+  it("hanya menampilkan jam mulai, durasi, dan jenis task saat Istirahat dipilih", async () => {
+    const onSave = vi.fn(async () => undefined);
+    const { user } = renderTaskForm(onSave, {
+      taskTypes: [
+        { id: 2, name: "Development" },
+        { id: 7, name: "Istirahat" },
+      ],
+    });
+
+    await user.click(screen.getByRole("button", { name: "Istirahat" }));
+
+    expect(screen.getByLabelText(/Mulai/)).toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /Jenis task/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Alpha" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /Tiket/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /Ringkasan dan hasil/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /Kendala/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /Status/ })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Mulai/), { target: { value: "10:30" } });
+    await user.selectOptions(screen.getByRole("combobox"), "30");
+    await user.click(screen.getByRole("button", { name: "Simpan task" }));
+
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      projectId: undefined,
+      workStatusId: undefined,
+      taskTypeId: 7,
+      startTime: "10:30",
+      startMinute: 10 * 60 + 30,
+      durationMinutes: 30,
+      type: "Istirahat",
+      ticket: "",
+      summary: "",
+      obstacle: "",
+    }));
+  });
+
   it("shows a ticket-format error while the value is invalid", async () => {
     const { user, onSave } = renderTaskForm();
 

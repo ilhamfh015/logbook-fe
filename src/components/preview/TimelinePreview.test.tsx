@@ -19,6 +19,21 @@ function overnightTask(overrides: Partial<TaskDraft> = {}): TaskDraft {
   };
 }
 
+function breakTask(overrides: Partial<TaskDraft> = {}): TaskDraft {
+  return {
+    project: "",
+    projectColor: "blue",
+    ticket: "",
+    startTime: "10:30",
+    startMinute: 10 * 60 + 30,
+    durationMinutes: 30,
+    type: "Istirahat",
+    summary: "",
+    workStatus: "SELESAI",
+    ...overrides,
+  };
+}
+
 function renderTimeline({
   date = new Date("2026-11-17T00:00:00"),
   savedTasks = [],
@@ -357,6 +372,36 @@ describe("TimelinePreview", () => {
     );
 
     expect(screen.getByText("Tanggal ini sudah lewat sehingga Daily Log terkunci.")).toBeInTheDocument();
+  });
+
+  it("tidak menampilkan baris istirahat statis pada jam 12.00", () => {
+    renderTimeline();
+
+    expect(screen.queryByText("Istirahat")).not.toBeInTheDocument();
+  });
+
+  it("menampilkan istirahat sesuai jam inputan dan tidak menghitungnya sebagai jam kerja", () => {
+    renderTimeline({
+      savedTasks: [
+        {
+          project: "Alpha",
+          projectColor: "blue",
+          ticket: "",
+          startTime: "08:00",
+          durationMinutes: 60,
+          type: "Development",
+          summary: "Menyelesaikan fitur",
+          workStatus: "BERJALAN",
+        },
+        breakTask(),
+      ],
+    });
+
+    expect(screen.getByRole("button", { name: /Istirahat/ })).toHaveStyle({
+      gridRow: "6 / span 1",
+    });
+    expect(screen.queryByText("1 j 30 m")).not.toBeInTheDocument();
+    expect(screen.getByText("1 j")).toBeInTheDocument();
   });
 
   it("membagi 2 task yang overlap menjadi 2 kolom proporsional", () => {

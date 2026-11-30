@@ -10,6 +10,7 @@ import {
   Plus,
 } from "lucide-react";
 import { ProjectChip } from "@/components/shared/ProjectChip";
+import { isBreakTaskType } from "@/lib/taskOptions";
 import { buildDaySchedule, SLOT_MINUTES, type ScheduledTask, type TimelineSegment } from "@/lib/timeline";
 import {
   formatClock,
@@ -36,6 +37,7 @@ type TimelineTask = {
   sourceTask?: TaskDraft;
   persisted?: boolean;
   crossesMidnight?: boolean;
+  isBreak?: boolean;
 };
 
 type TimelinePreviewProps = {
@@ -136,7 +138,7 @@ export function TimelinePreview({
     ownTasks.reduce<
       Record<string, { name: string; color: TimelineTask["tone"]; minutes: number }>
     >((summary, entry) => {
-      if (entry.task.type === "Istirahat") return summary;
+      if (isBreakTaskType(entry.task.type)) return summary;
       const projectName = entry.task.project;
       if (!summary[projectName]) {
         summary[projectName] = {
@@ -152,7 +154,7 @@ export function TimelinePreview({
 
   const totalWorkedMinutes = (() => {
     const intervals = ownTasks
-      .filter((entry) => entry.task.type !== "Istirahat")
+      .filter((entry) => !isBreakTaskType(entry.task.type))
       .map((entry) => ({
         start: entry.start,
         end: resolveStartMinute(entry.task) + entry.task.durationMinutes,
@@ -382,7 +384,6 @@ export function TimelinePreview({
           readOnly={readOnly}
           onAddTask={onAddTask}
           onEditTask={onEditTask}
-          showBreak
         />
 
         {variant === "talent" && !readOnly ? (
@@ -444,9 +445,11 @@ export function TimelinePreview({
                       {entry.crossesMidnight ? " (+1)" : ""} ·{" "}
                       {formatDuration(entry.task.durationMinutes)}
                     </p>
-                    <p className="mt-1 text-sm text-slate-600">
-                      {entry.task.summary}
-                    </p>
+                    {task.isBreak ? null : (
+                      <p className="mt-1 text-sm text-slate-600">
+                        {entry.task.summary}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     {task.sourceTask ? (
@@ -492,14 +495,12 @@ function SegmentGrid({
   readOnly,
   onAddTask,
   onEditTask,
-  showBreak = false,
 }: {
   segment: TimelineSegment;
   variant: "talent" | "review";
   readOnly: boolean;
   onAddTask: (startMinute?: number) => void;
   onEditTask: (task: TaskDraft) => void;
-  showBreak?: boolean;
 }) {
   const slots = Math.max(1, Math.round((segment.endMinute - segment.startMinute) / SLOT_MINUTES));
   const hourMarks = (() => {
@@ -513,10 +514,6 @@ function SegmentGrid({
     return marks;
   })();
   const { positioned, columns } = positionTasks(segment);
-  const breakMinute = 12 * 60;
-  const breakRow = showBreak && segment.startMinute <= breakMinute && segment.endMinute > breakMinute
-    ? (breakMinute - segment.startMinute) / SLOT_MINUTES + 1
-    : null;
 
   return (
     <div className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-2 sm:grid-cols-[3.75rem_minmax(0,1fr)] sm:gap-3">
@@ -575,15 +572,6 @@ function SegmentGrid({
             variant={variant}
           />
         ))}
-        {breakRow !== null ? (
-          <div
-            className="z-10 flex items-center rounded-xl border border-dashed border-slate-300 bg-white px-3 text-sm text-slate-500"
-            style={{ gridRow: `${breakRow} / span 2`, gridColumn: "1 / -1" }}
-          >
-            <Coffee size={18} className="mr-3 shrink-0" />
-            Istirahat
-          </div>
-        ) : null}
       </div>
     </div>
   );
@@ -598,6 +586,7 @@ function toTimelineTask(
     1,
     Math.ceil((entry.end - entry.start) / SLOT_MINUTES),
   );
+  const isBreak = isBreakTaskType(entry.task.type);
   const workStatusBadge =
     entry.task.workStatus === "BERJALAN"
       ? "Berjalan"
@@ -609,17 +598,18 @@ function toTimelineTask(
 
   return {
     id: entry.task.id ?? `saved-${entry.task.startTime}-${entry.task.ticket}-${entry.start}`,
-    project: entry.task.project,
+    project: isBreak ? "Istirahat" : entry.task.project,
     title: `${entry.task.type}${entry.task.ticket ? ` · ${entry.task.ticket}` : ""} · ${formatDuration(entry.task.durationMinutes)}`,
-    description: entry.task.summary,
-    tone: entry.task.projectColor,
+    description: isBreak ? "" : entry.task.summary,
+    tone: isBreak ? "slate" : entry.task.projectColor,
     startSlot,
     durationSlots,
     column: 0,
-    badge: entry.crossesMidnight ? "Lewat hari (+1)" : workStatusBadge,
+    badge: entry.crossesMidnight ? "Lewat hari (+1)" : isBreak ? undefined : workStatusBadge,
     sourceTask: entry.task,
     persisted: Boolean(entry.task.id),
     crossesMidnight: entry.crossesMidnight,
+    isBreak,
   };
 }
 
@@ -704,7 +694,7 @@ function TimelineBlock({
   readOnly: boolean;
   variant: "talent" | "review";
 }) {
-  const orange = task.tone === "orange";
+  const orange = !task.isBreak && task.tone === "orange";
   const interactive =
     variant === "talent" && Boolean(task.sourceTask) && !readOnly;
   const reviewTitle = [
@@ -748,7 +738,11 @@ function TimelineBlock({
           ? "rounded-lg border p-1 sm:p-1.5"
           : "rounded-xl border p-2.5 sm:p-3 lg:p-4"
       } ${
-        orange ? "border-orange-200 bg-orange-50" : "border-blue-200 bg-blue-50"
+        task.isBreak
+          ? "border-slate-300 bg-slate-50"
+          : orange
+            ? "border-orange-200 bg-orange-50"
+            : "border-blue-200 bg-blue-50"
       } ${interactive ? "cursor-pointer hover:brightness-95" : ""}`}
       style={{
         gridRow: `${task.startSlot} / span ${task.durationSlots}`,
@@ -814,10 +808,18 @@ function TimelineBlock({
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={`inline-flex max-w-full items-center gap-2 truncate rounded-full px-2.5 py-1 text-[10px] font-bold sm:px-3 sm:text-xs ${
-                orange ? "bg-orange-100 text-orange-700" : "bg-blue-100 text-blue-700"
+                task.isBreak
+                  ? "bg-slate-200 text-slate-700"
+                  : orange
+                    ? "bg-orange-100 text-orange-700"
+                    : "bg-blue-100 text-blue-700"
               }`}
             >
-              <Folder size={13} className="shrink-0" />
+              {task.isBreak ? (
+                <Coffee size={13} className="shrink-0" />
+              ) : (
+                <Folder size={13} className="shrink-0" />
+              )}
               {task.project}
             </span>
 

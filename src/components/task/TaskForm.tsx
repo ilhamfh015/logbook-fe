@@ -14,6 +14,7 @@ import {
   type ErrorItem,
 } from "@/lib/errorItems";
 import { logger } from "@/lib/logger";
+import { isBreakTaskType } from "@/lib/taskOptions";
 import { formatClock, MINUTES_PER_DAY, toMinutes } from "@/lib/taskTime";
 import type {
   ContinueTask,
@@ -138,6 +139,7 @@ export function TaskForm({
 
   const selectedProject = projects.find((item) => String(item.project_id) === selectedProjectId);
   const selectedType = taskTypes.find((item) => String(item.id) === selectedTypeId);
+  const isBreakTask = isBreakTaskType(selectedType?.name);
   const selectedStatus = workStatuses.find((item) => statusForOption(item) === status);
   const durationMinutes = selectedDuration === "other"
     ? Number(customDuration)
@@ -179,6 +181,7 @@ export function TaskForm({
         projectSelected: Boolean(selectedProject),
         typeSelected: Boolean(selectedType),
         statusSelected: Boolean(selectedStatus),
+        isBreakTask,
         ticket,
         startTime,
         summary,
@@ -294,6 +297,7 @@ export function TaskForm({
       projectSelected: Boolean(selectedProject),
       typeSelected: Boolean(selectedType),
       statusSelected: Boolean(selectedStatus),
+      isBreakTask,
       ticket,
       startTime,
       summary,
@@ -302,9 +306,8 @@ export function TaskForm({
     });
 
     if (
-      !selectedProject
-      || !selectedType
-      || !selectedStatus
+      !selectedType
+      || (!isBreakTask && (!selectedProject || !selectedStatus))
       || Object.keys(errors).length > 0
       || !Number.isFinite(durationMinutes)
       || durationMinutes < 5
@@ -324,19 +327,19 @@ export function TaskForm({
 
     await onSave({
       id: initialTask?.id,
-      projectId: selectedProject.project_id,
+      projectId: isBreakTask ? undefined : selectedProject?.project_id,
       taskTypeId: selectedType.id,
-      workStatusId: selectedStatus.id,
-      project: selectedProject.project_name,
-      projectColor: selectedProject.color || "blue",
-      ticket: ticket.trim(),
+      workStatusId: isBreakTask ? undefined : selectedStatus?.id,
+      project: isBreakTask ? "" : selectedProject?.project_name ?? "",
+      projectColor: isBreakTask ? "blue" : selectedProject?.color || "blue",
+      ticket: isBreakTask ? "" : ticket.trim(),
       startTime,
       startMinute: Number.isFinite(absoluteStartMinute) ? absoluteStartMinute : undefined,
       durationMinutes,
       type: selectedType.name,
-      summary: summary.trim(),
-      obstacle: obstacle.trim(),
-      workStatus: status,
+      summary: isBreakTask ? "" : summary.trim(),
+      obstacle: isBreakTask ? "" : obstacle.trim(),
+      workStatus: isBreakTask ? "SELESAI" : status,
     });
   };
 
@@ -393,29 +396,33 @@ export function TaskForm({
       ) : null}
       {loading ? <p className="text-sm text-slate-500" role="status">Memuat pilihan task...</p> : null}
 
-      <fieldset id={fieldElementIds.project} tabIndex={-1} disabled={loading || blocked || saving} aria-invalid={hasError("project")} aria-describedby={hasError("project") ? fieldErrorIds.project : undefined} className={`disabled:opacity-70 ${hasError("project") ? "rounded-lg border border-red-500 p-3" : ""}`}>
-        <legend className="mb-2 text-sm font-semibold text-ink">Proyek <span className="text-brand">*</span></legend>
-        <div className="flex flex-wrap gap-2">
-          {projects.map((item) => (
-            <ProjectChip
-              key={item.project_id}
-              name={item.project_name}
-              color={projectChipColor(item)}
-              selected={selectedProjectId === String(item.project_id)}
-              onClick={() => { setProjectId(String(item.project_id)); notifyFieldChange("project"); }}
-            />
-          ))}
-        </div>
-        {projects.length === 0 && !loading ? <p className="mt-2 text-sm text-slate-500">Belum ada proyek yang tersedia.</p> : null}
-        {showError("project")}
-      </fieldset>
+      {!isBreakTask ? (
+        <fieldset id={fieldElementIds.project} tabIndex={-1} disabled={loading || blocked || saving} aria-invalid={hasError("project")} aria-describedby={hasError("project") ? fieldErrorIds.project : undefined} className={`disabled:opacity-70 ${hasError("project") ? "rounded-lg border border-red-500 p-3" : ""}`}>
+          <legend className="mb-2 text-sm font-semibold text-ink">Proyek <span className="text-brand">*</span></legend>
+          <div className="flex flex-wrap gap-2">
+            {projects.map((item) => (
+              <ProjectChip
+                key={item.project_id}
+                name={item.project_name}
+                color={projectChipColor(item)}
+                selected={selectedProjectId === String(item.project_id)}
+                onClick={() => { setProjectId(String(item.project_id)); notifyFieldChange("project"); }}
+              />
+            ))}
+          </div>
+          {projects.length === 0 && !loading ? <p className="mt-2 text-sm text-slate-500">Belum ada proyek yang tersedia.</p> : null}
+          {showError("project")}
+        </fieldset>
+      ) : null}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-        <label className="col-span-2 sm:col-span-1">
-          <span className="mb-2 block text-sm font-semibold">Tiket <span className="font-normal text-slate-400">(opsional)</span></span>
-          <input id={fieldElementIds.ticket} name="ticket" className={`field-control ${hasError("ticket") ? "border-red-500 focus:border-red-600 focus:ring-red-100" : ""}`} placeholder="ABC-153" value={ticket} aria-invalid={hasError("ticket")} aria-describedby={hasError("ticket") ? fieldErrorIds.ticket : undefined} onChange={(event) => { setTicket(event.currentTarget.value); notifyFieldChange("ticket"); }} />
-          {showError("ticket")}
-        </label>
+      <div className={`grid gap-3 sm:gap-4 ${isBreakTask ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"}`}>
+        {!isBreakTask ? (
+          <label className="col-span-2 sm:col-span-1">
+            <span className="mb-2 block text-sm font-semibold">Tiket <span className="font-normal text-slate-400">(opsional)</span></span>
+            <input id={fieldElementIds.ticket} name="ticket" className={`field-control ${hasError("ticket") ? "border-red-500 focus:border-red-600 focus:ring-red-100" : ""}`} placeholder="ABC-153" value={ticket} aria-invalid={hasError("ticket")} aria-describedby={hasError("ticket") ? fieldErrorIds.ticket : undefined} onChange={(event) => { setTicket(event.currentTarget.value); notifyFieldChange("ticket"); }} />
+            {showError("ticket")}
+          </label>
+        ) : null}
         <label>
           <span className="mb-2 block text-sm font-semibold">Mulai <span className="text-brand">*</span></span>
           <input id={fieldElementIds.startTime} name="startTime" className={`field-control ${hasError("startTime") ? "border-red-500 focus:border-red-600 focus:ring-red-100" : ""}`} type="time" value={startTime} required aria-invalid={hasError("startTime")} aria-describedby={hasError("startTime") ? fieldErrorIds.startTime : undefined} onChange={(event) => { setStartTime(event.currentTarget.value); notifyFieldChange("startTime"); }} />
@@ -431,12 +438,12 @@ export function TaskForm({
           {showError("duration")}
         </label>
       </div>
-      {outsideWorkHours ? (
+      {!isBreakTask && outsideWorkHours ? (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">
           Peringatan: Waktu task berada di luar jam kerja normal ({formatWorkHourRange(workStart, workEnd)}). Task tetap bisa disimpan dan akan ditampilkan pada baris jam yang sesuai.
         </p>
       ) : null}
-      {Number.isFinite(durationMinutes) && durationMinutes >= 240 ? (
+      {!isBreakTask && Number.isFinite(durationMinutes) && durationMinutes >= 240 ? (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">
           Peringatan: Durasi task {durationMinutes} menit mencapai atau melebihi batas saran 4 jam (240 menit). Pertimbangkan memecahnya menjadi beberapa task. Task tetap bisa disimpan.
         </p>
@@ -466,36 +473,40 @@ export function TaskForm({
         {showError("type")}
       </fieldset>
 
-      <div>
-        <label htmlFor="task-summary" className="mb-2 block text-sm font-semibold">Ringkasan dan hasil <span className="text-brand">*</span></label>
-        <div className="relative">
-          <textarea id={fieldElementIds.summary} name="summary" className={`field-control min-h-24 resize-y pb-7 ${hasError("summary") ? "border-red-500 focus:border-red-600 focus:ring-red-100" : ""}`} placeholder="Apa yang dikerjakan, hasilnya, buktinya." maxLength={500} value={summary} onChange={(event) => { setSummary(event.currentTarget.value); notifyFieldChange("summary"); }} required aria-invalid={hasError("summary")} aria-describedby={hasError("summary") ? fieldErrorIds.summary : undefined} />
-          <span className="absolute bottom-2 right-3 text-xs text-slate-400">{summary.length}/500</span>
-        </div>
-        {showError("summary")}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-600">Tulis: apa · hasil · bukti</span><Link href="/contoh" onClick={() => logger.info("Membuka contoh log book", { source: "form-task" })} className="font-medium text-brand underline-offset-2 hover:underline">Lihat contoh</Link></div>
-      </div>
+      {!isBreakTask ? (
+        <>
+          <div>
+            <label htmlFor="task-summary" className="mb-2 block text-sm font-semibold">Ringkasan dan hasil <span className="text-brand">*</span></label>
+            <div className="relative">
+              <textarea id={fieldElementIds.summary} name="summary" className={`field-control min-h-24 resize-y pb-7 ${hasError("summary") ? "border-red-500 focus:border-red-600 focus:ring-red-100" : ""}`} placeholder="Apa yang dikerjakan, hasilnya, buktinya." maxLength={500} value={summary} onChange={(event) => { setSummary(event.currentTarget.value); notifyFieldChange("summary"); }} required aria-invalid={hasError("summary")} aria-describedby={hasError("summary") ? fieldErrorIds.summary : undefined} />
+              <span className="absolute bottom-2 right-3 text-xs text-slate-400">{summary.length}/500</span>
+            </div>
+            {showError("summary")}
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-600">Tulis: apa · hasil · bukti</span><Link href="/contoh" onClick={() => logger.info("Membuka contoh log book", { source: "form-task" })} className="font-medium text-brand underline-offset-2 hover:underline">Lihat contoh</Link></div>
+          </div>
 
-      <div>
-        <label htmlFor="task-obstacle" className="mb-2 block text-sm font-semibold">Kendala <span className="font-normal text-slate-400">(opsional)</span></label>
-        <textarea
-          id="task-obstacle"
-          className="field-control min-h-20 resize-y"
-          value={obstacle}
-          onChange={(event) => setObstacle(event.target.value)}
-          placeholder="Catat kendala dan solusinya jika ada."
-          disabled={loading || blocked || saving}
-        />
-      </div>
+          <div>
+            <label htmlFor="task-obstacle" className="mb-2 block text-sm font-semibold">Kendala <span className="font-normal text-slate-400">(opsional)</span></label>
+            <textarea
+              id="task-obstacle"
+              className="field-control min-h-20 resize-y"
+              value={obstacle}
+              onChange={(event) => setObstacle(event.target.value)}
+              placeholder="Catat kendala dan solusinya jika ada."
+              disabled={loading || blocked || saving}
+            />
+          </div>
 
-      <fieldset id={fieldElementIds.status} tabIndex={-1} disabled={loading || blocked || saving} aria-invalid={hasError("status")} aria-describedby={hasError("status") ? fieldErrorIds.status : undefined}>
-        <legend className="mb-2 text-sm font-semibold">Status <span className="text-brand">*</span></legend>
-          <StatusSegmented value={status} onChange={(value) => { setStatus(value); notifyFieldChange("status"); }} />
-        {showError("status")}
-      </fieldset>
+          <fieldset id={fieldElementIds.status} tabIndex={-1} disabled={loading || blocked || saving} aria-invalid={hasError("status")} aria-describedby={hasError("status") ? fieldErrorIds.status : undefined}>
+            <legend className="mb-2 text-sm font-semibold">Status <span className="text-brand">*</span></legend>
+            <StatusSegmented value={status} onChange={(value) => { setStatus(value); notifyFieldChange("status"); }} />
+            {showError("status")}
+          </fieldset>
+        </>
+      ) : null}
       <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
         <button type="button" onClick={onCancel} disabled={saving} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">Batal</button>
-        <button type="submit" disabled={loading || blocked || saving || projects.length === 0 || taskTypes.length === 0 || workStatuses.length === 0} className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">{saving ? "Menyimpan..." : "Simpan task"}</button>
+        <button type="submit" disabled={loading || blocked || saving || taskTypes.length === 0 || (!isBreakTask && (projects.length === 0 || workStatuses.length === 0))} className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">{saving ? "Menyimpan..." : "Simpan task"}</button>
       </div>
     </form>
   );
@@ -559,6 +570,7 @@ type ValidationInput = {
   projectSelected: boolean;
   typeSelected: boolean;
   statusSelected: boolean;
+  isBreakTask: boolean;
   ticket: string;
   startTime: string;
   summary: string;
@@ -568,16 +580,18 @@ type ValidationInput = {
 
 function validateForm(input: ValidationInput): Partial<Record<TaskFormField, string>> {
   const errors: Partial<Record<TaskFormField, string>> = {};
-  if (!input.projectSelected) errors.project = "Proyek wajib dipilih.";
   if (!input.typeSelected) errors.type = "Pilih jenis task yang tersedia.";
-  if (!input.statusSelected) errors.status = "Status pekerjaan tidak tersedia dari server.";
-  if (!input.summary.trim()) errors.summary = "Ringkasan wajib diisi.";
+  if (!input.isBreakTask) {
+    if (!input.projectSelected) errors.project = "Proyek wajib dipilih.";
+    if (!input.statusSelected) errors.status = "Status pekerjaan tidak tersedia dari server.";
+    if (!input.summary.trim()) errors.summary = "Ringkasan wajib diisi.";
+    if (input.ticket.trim() && !isValidTicket(input.ticket.trim())) {
+      errors.ticket = "Format tiket tidak valid. Contoh: ABC-154";
+    }
+  }
   if (!input.startTime) errors.startTime = "Jam mulai wajib diisi.";
   const durationError = validateDuration(input.durationSelection, input.customDuration);
   if (durationError) errors.duration = durationError;
-  if (input.ticket.trim() && !isValidTicket(input.ticket.trim())) {
-    errors.ticket = "Format tiket tidak valid. Contoh: ABC-154";
-  }
   return errors;
 }
 

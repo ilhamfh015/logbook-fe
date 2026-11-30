@@ -8,6 +8,7 @@ import { SidePanel } from "@/components/shared/SidePanel";
 import { SubmitHintDialog, type SubmitHintItem } from "@/components/shared/SubmitHintDialog";
 import { TaskForm, type TaskFormField } from "@/components/task/TaskForm";
 import { itemsFromApiError, type ErrorItem } from "@/lib/errorItems";
+import { isBreakTaskType } from "@/lib/taskOptions";
 import { formatClock, toMinutes } from "@/lib/taskTime";
 import { ApiError } from "@/services/apiClient";
 import { logger } from "@/lib/logger";
@@ -692,20 +693,22 @@ function toTaskDraft(task: DailyLog["tasks"][number], projects: ProjectOption[],
   const project = projects.find((item) => item.project_id === task.projectId);
   const workStatus = masterData.statuses.find((item) => item.id === task.workStatusId);
   const taskType = masterData.types.find((item) => item.id === task.taskTypeId);
+  const typeName = taskType?.name ?? `Jenis task #${task.taskTypeId}`;
+  const isBreakTask = isBreakTaskType(typeName);
   return {
     id: String(task.id),
-    projectId: task.projectId,
+    projectId: task.projectId ?? undefined,
     taskTypeId: task.taskTypeId,
-    workStatusId: task.workStatusId,
-    project: project?.project_name ?? `Proyek #${task.projectId}`,
+    workStatusId: task.workStatusId ?? undefined,
+    project: isBreakTask ? "" : project?.project_name ?? `Proyek #${task.projectId}`,
     projectColor: project?.color ?? "blue",
     ticket: task.ticket ?? "",
     startTime: task.startTime.slice(0, 5),
     durationMinutes: task.durationMinutes,
-    type: taskType?.name ?? `Jenis task #${task.taskTypeId}`,
-    summary: task.summary,
+    type: typeName,
+    summary: task.summary ?? "",
     obstacle: task.obstacle ?? "",
-    workStatus: workStatus ? toWorkStatus(workStatus.name) : "BERJALAN",
+    workStatus: workStatus ? toWorkStatus(workStatus.name) : isBreakTask ? "SELESAI" : "BERJALAN",
   };
 }
 
