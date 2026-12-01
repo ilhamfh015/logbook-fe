@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canAccessAdminPage,
+  canAccessProjectPage,
   canAccessReviewPage,
   canAccessTeamPage,
 } from "@/lib/rolePermissions";
@@ -41,6 +42,17 @@ describe("rolePermissions", () => {
     [["ATASAN", "ADMIN"], true],
   ])("menentukan akses halaman admin untuk roles %j", (roles, expected) => {
     expect(canAccessAdminPage(roles)).toBe(expected);
+  });
+
+  it.each([
+    [[], false],
+    [["TALENT"], false],
+    [["ATASAN"], true],
+    [["ADMIN"], true],
+    [["TALENT", "ATASAN"], true],
+    [["TALENT", "ADMIN"], true],
+  ])("menentukan akses halaman proyek untuk roles %j", (roles, expected) => {
+    expect(canAccessProjectPage(roles)).toBe(expected);
   });
 
   it("menerima variasi huruf dan menangani roles kosong", () => {
