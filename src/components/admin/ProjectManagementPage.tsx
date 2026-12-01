@@ -320,6 +320,7 @@ export function ProjectManagementPage({
       await projectManagementService.unassignTalent(
         unassignTarget.project.projectId,
         unassignTarget.talent.userId,
+        audience,
       );
       setNotice(
         `Proyek "${unassignTarget.project.projectName}" berhasil dihapus dari ${unassignTarget.talent.fullName}.`,

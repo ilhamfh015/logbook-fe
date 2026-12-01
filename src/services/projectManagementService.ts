@@ -67,9 +67,9 @@ export const projectManagementService = {
     });
   },
 
-  unassignTalent: async (projectId: number, talentId: number): Promise<void> => {
+  unassignTalent: async (projectId: number, talentId: number, audience: "atasan" | "admin" = "admin"): Promise<void> => {
     await apiFetch<void>(
-      `/api/project-management/projects/${projectId}/talents/${talentId}`,
+      `/api/project-management/projects/${projectId}/talents/${talentId}?audience=${audience}`,
       { method: "DELETE" },
     );
   },
