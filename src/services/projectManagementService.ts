@@ -33,12 +33,12 @@ export const projectManagementService = {
     return apiFetch<ManagedClient[]>("/api/project-management/clients");
   },
 
-  getProjects: async (): Promise<ManagedProject[]> => {
-    return apiFetch<ManagedProject[]>("/api/project-management/projects");
+  getProjects: async (audience: "atasan" | "admin" = "admin"): Promise<ManagedProject[]> => {
+    return apiFetch<ManagedProject[]>(`/api/project-management/projects?audience=${audience}`);
   },
 
-  getTalents: async (): Promise<ManagedTalent[]> => {
-    return apiFetch<ManagedTalent[]>("/api/project-management/talents");
+  getTalents: async (audience: "atasan" | "admin" = "admin"): Promise<ManagedTalent[]> => {
+    return apiFetch<ManagedTalent[]>(`/api/project-management/talents?audience=${audience}`);
   },
 
   createProject: async (payload: CreateProjectPayload): Promise<ManagedProject> => {
