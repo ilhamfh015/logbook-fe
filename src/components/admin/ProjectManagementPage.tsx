@@ -446,29 +446,32 @@ export function ProjectManagementPage({
             </Field>
 
             {isNewClient ? (
-              <>
-                <Field label="Nama client baru" htmlFor="new-client-name">
-                  <input
-                    id="new-client-name"
-                    className={fieldClass}
-                    value={newClientName}
-                    maxLength={120}
-                    disabled={formDisabled}
-                    onChange={(event) => setNewClientName(event.target.value)}
-                    placeholder="Misalnya Bank XYZ"
-                  />
-                </Field>
-                <Field label="Warna proyek" htmlFor="project-color">
-                  <input
-                    id="project-color"
-                    type="color"
-                    className="h-10 w-20 cursor-pointer rounded border border-slate-300 bg-white p-1 disabled:cursor-not-allowed disabled:opacity-60"
-                    value={color}
-                    disabled={formDisabled}
-                    onChange={(event) => setColor(event.target.value)}
-                  />
-                </Field>
-              </>
+              <Field label="Nama client baru" htmlFor="new-client-name">
+                <input
+                  id="new-client-name"
+                  className={fieldClass}
+                  value={newClientName}
+                  maxLength={120}
+                  disabled={formDisabled}
+                  onChange={(event) => setNewClientName(event.target.value)}
+                  placeholder="Misalnya Bank XYZ"
+                />
+              </Field>
+            ) : (
+              <div /> // Placeholder untuk menjaga grid agar rata
+            )}
+
+            {isNewClient ? (
+              <Field label="Warna proyek" htmlFor="project-color">
+                <input
+                  id="project-color"
+                  type="color"
+                  className="h-10 w-20 cursor-pointer rounded border border-slate-300 bg-white p-1 disabled:cursor-not-allowed disabled:opacity-60"
+                  value={color}
+                  disabled={formDisabled}
+                  onChange={(event) => setColor(event.target.value)}
+                />
+              </Field>
             ) : null}
           </div>
         ) : null}
