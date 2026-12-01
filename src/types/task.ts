@@ -30,6 +30,9 @@ export type TaskDraft = {
 export type DailyLogTaskApi = {
   id: number;
   projectId: number | null;
+  projectName?: string | null;
+  clientName?: string | null;
+  color?: string | null;
   taskTypeId: number;
   workStatusId: number | null;
   ticket: string | null;
@@ -43,6 +46,9 @@ export type DailyLogTaskApi = {
 // Respons proyek di dalam Daily Log
 export type DailyLogProjectApi = {
   projectId: number;
+  projectName: string;
+  clientName: string | null;
+  color: string;
   subtotalMinutes: number;
   tasks: DailyLogTaskApi[];
 };
@@ -53,6 +59,14 @@ export type DailyLogApi = {
   userId: number;
   logDate: string;
   status: string;
+  submittedAt: string | null;
+  rejectionReason: string | null;
+  revisionReason: string | null;
+  decidedByUserId: number | null;
+  decidedAt: string | null;
+  autoSubmitted: boolean;
+  editable: boolean;
+  deadline: string | null;
   totalDurationMinutes: number;
   projects: DailyLogProjectApi[];
   tasks: DailyLogTaskApi[];

@@ -799,13 +799,15 @@ function toTaskDraft(task: DailyLog["tasks"][number], projects: ProjectOption[],
   const taskType = masterData.types.find((item) => item.id === task.taskTypeId);
   const typeName = taskType?.name ?? `Jenis task #${task.taskTypeId}`;
   const isBreakTask = isBreakTaskType(typeName);
+  const projectName = project?.project_name ?? task.projectName ?? (task.projectId ? `Proyek #${task.projectId}` : "");
+  const projectColor = project?.color ?? task.color ?? "blue";
   return {
     id: String(task.id),
     projectId: task.projectId ?? undefined,
     taskTypeId: task.taskTypeId,
     workStatusId: task.workStatusId ?? undefined,
-    project: isBreakTask ? "" : project?.project_name ?? `Proyek #${task.projectId}`,
-    projectColor: project?.color ?? "blue",
+    project: isBreakTask ? "" : projectName,
+    projectColor: projectColor,
     ticket: task.ticket ?? "",
     startTime: task.startTime.slice(0, 5),
     startMinute: task.startMinute,

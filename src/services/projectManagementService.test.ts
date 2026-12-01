@@ -82,4 +82,26 @@ describe("projectManagementService", () => {
       },
     );
   });
+
+  it("mengirim request hapus proyek ke endpoint yang benar", async () => {
+    mockedApiFetch.mockResolvedValue(undefined);
+
+    await projectManagementService.deleteProject(7);
+
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      "/api/project-management/projects/7",
+      { method: "DELETE" },
+    );
+  });
+
+  it("mengirim request hapus proyek dari talent ke endpoint yang benar", async () => {
+    mockedApiFetch.mockResolvedValue(undefined);
+
+    await projectManagementService.unassignTalent(7, 3);
+
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      "/api/project-management/projects/7/talents/3",
+      { method: "DELETE" },
+    );
+  });
 });

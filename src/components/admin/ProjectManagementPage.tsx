@@ -9,7 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import Select from "react-select";
-import { FolderKanban, LoaderCircle, RefreshCw } from "lucide-react";
+import { FolderKanban, LoaderCircle, RefreshCw, Trash2, X } from "lucide-react";
+import { Dialog } from "@/components/shared/Dialog";
 import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { itemsFromApiError, type ErrorItem } from "@/lib/errorItems";
 import {
@@ -61,6 +62,13 @@ export function ProjectManagementPage({
   const [formErrors, setFormErrors] = useState<ErrorItem[]>([]);
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ManagedProject | null>(null);
+  const [unassigning, setUnassigning] = useState(false);
+  const [unassignTarget, setUnassignTarget] = useState<{
+    project: ManagedProject;
+    talent: ManagedTalent;
+  } | null>(null);
 
   const [clientChoice, setClientChoice] = useState("");
   const [projectChoice, setProjectChoice] = useState("");
@@ -110,7 +118,7 @@ export function ProjectManagementPage({
   const selectedClient = clients.find(
     (client) => `client:${client.clientId}` === clientChoice,
   );
-  const formDisabled = loading || saving;
+  const formDisabled = loading || saving || deleting || unassigning;
 
   const fetchData = useCallback(async () => {
     return Promise.all([
@@ -277,6 +285,52 @@ export function ProjectManagementPage({
       setFormErrors(itemsFromApiError(error));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+
+    setDeleting(true);
+    setNotice("");
+    setFormErrors([]);
+    try {
+      await projectManagementService.deleteProject(deleteTarget.projectId);
+      setNotice(`Proyek "${deleteTarget.projectName}" berhasil dihapus.`);
+      setDeleteTarget(null);
+      setProjectChoice("");
+      setClientChoice("");
+      setSelectedTalentIds([]);
+      await loadData();
+    } catch (error) {
+      setDeleteTarget(null);
+      setFormErrors(itemsFromApiError(error));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleUnassign = async () => {
+    if (!unassignTarget) return;
+
+    setUnassigning(true);
+    setNotice("");
+    setFormErrors([]);
+    try {
+      await projectManagementService.unassignTalent(
+        unassignTarget.project.projectId,
+        unassignTarget.talent.userId,
+      );
+      setNotice(
+        `Proyek "${unassignTarget.project.projectName}" berhasil dihapus dari ${unassignTarget.talent.fullName}.`,
+      );
+      setUnassignTarget(null);
+      await loadData();
+    } catch (error) {
+      setUnassignTarget(null);
+      setFormErrors(itemsFromApiError(error));
+    } finally {
+      setUnassigning(false);
     }
   };
 
@@ -472,12 +526,18 @@ export function ProjectManagementPage({
                 <th className="px-5 py-3 font-semibold">Proyek</th>
                 <th className="px-5 py-3 font-semibold">Client</th>
                 <th className="px-5 py-3 font-semibold">Talent</th>
+                {isAdminAudience ? (
+                  <th className="px-5 py-3 font-semibold">Aksi</th>
+                ) : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {projects.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="px-5 py-8 text-center text-slate-500">
+                  <td
+                    colSpan={isAdminAudience ? 4 : 3}
+                    className="px-5 py-8 text-center text-slate-500"
+                  >
                     Belum ada proyek aktif.
                   </td>
                 </tr>
@@ -493,10 +553,44 @@ export function ProjectManagementPage({
                     </td>
                     <td className="px-5 py-4 text-slate-600">{project.clientName}</td>
                     <td className="px-5 py-4 text-slate-600">
-                      {project.talents.length > 0
-                        ? project.talents.map((talent) => talent.fullName).join(", ")
-                        : "Belum ada talent"}
+                      {project.talents.length > 0 ? (
+                        <div className="flex flex-wrap gap-2">
+                          {project.talents.map((talent) => (
+                            <span
+                              key={talent.userId}
+                              className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-700"
+                            >
+                              {talent.fullName}
+                              <button
+                                type="button"
+                                aria-label={`Hapus proyek ${project.projectName} dari ${talent.fullName}`}
+                                disabled={formDisabled}
+                                onClick={() => setUnassignTarget({ project, talent })}
+                                className="rounded-full p-0.5 text-slate-500 hover:bg-slate-200 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                <X size={13} />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        "Belum ada talent"
+                      )}
                     </td>
+                    {isAdminAudience ? (
+                      <td className="px-5 py-4">
+                        <button
+                          type="button"
+                          aria-label={`Hapus proyek ${project.projectName}`}
+                          disabled={formDisabled}
+                          onClick={() => setDeleteTarget(project)}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          <Trash2 size={15} />
+                          Hapus
+                        </button>
+                      </td>
+                    ) : null}
                   </tr>
                 ))
               )}
@@ -504,6 +598,41 @@ export function ProjectManagementPage({
           </table>
         </div>
       </section>
+
+      <Dialog
+        open={deleteTarget !== null}
+        title="Hapus proyek?"
+        confirmLabel="Hapus proyek"
+        cancelLabel="Batal"
+        tone="danger"
+        disabled={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => void handleDelete()}
+      >
+        <p>
+          Proyek <strong>{deleteTarget?.projectName}</strong> akan dinonaktifkan
+          dan tidak lagi tersedia untuk talent. Task yang sudah ada tetap
+          tersimpan dengan proyek ini.
+        </p>
+      </Dialog>
+
+      <Dialog
+        open={unassignTarget !== null}
+        title="Hapus proyek dari talent?"
+        confirmLabel="Hapus penugasan"
+        cancelLabel="Batal"
+        tone="danger"
+        disabled={unassigning}
+        onCancel={() => setUnassignTarget(null)}
+        onConfirm={() => void handleUnassign()}
+      >
+        <p>
+          Proyek <strong>{unassignTarget?.project.projectName}</strong> akan
+          dihapus dari talent{" "}
+          <strong>{unassignTarget?.talent.fullName}</strong>. Proyek tetap
+          tersedia untuk talent lain.
+        </p>
+      </Dialog>
     </main>
   );
 }

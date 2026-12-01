@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectManagementPage } from "@/components/admin/ProjectManagementPage";
+import { ApiError } from "@/services/apiClient";
 import {
   projectManagementService,
   type ManagedClient,
@@ -16,6 +17,8 @@ vi.mock("@/services/projectManagementService", () => ({
     getTalents: vi.fn(),
     createProject: vi.fn(),
     assignProject: vi.fn(),
+    deleteProject: vi.fn(),
+    unassignTalent: vi.fn(),
   },
 }));
 
@@ -60,6 +63,8 @@ describe("ProjectManagementPage", () => {
       talents: [talents[1]],
     });
     vi.mocked(projectManagementService.assignProject).mockResolvedValue(project);
+    vi.mocked(projectManagementService.deleteProject).mockResolvedValue(undefined);
+    vi.mocked(projectManagementService.unassignTalent).mockResolvedValue(undefined);
   });
 
   it("menampilkan proyek dan pilihan proyek yang dapat dicari", async () => {
@@ -189,5 +194,105 @@ describe("ProjectManagementPage", () => {
       await screen.findByText("Pilih minimal satu talent."),
     ).toBeInTheDocument();
     expect(projectManagementService.assignProject).not.toHaveBeenCalled();
+  });
+
+  it("menghapus proyek setelah dikonfirmasi", async () => {
+    const user = userEvent.setup();
+    render(<ProjectManagementPage audience="admin" />);
+    await screen.findByText("Mobile Banking");
+
+    await user.click(
+      screen.getByRole("button", { name: "Hapus proyek Mobile Banking" }),
+    );
+
+    expect(
+      screen.getByRole("alertdialog", { name: "Hapus proyek?" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hapus proyek" }));
+
+    await waitFor(() => {
+      expect(projectManagementService.deleteProject).toHaveBeenCalledWith(1);
+    });
+    expect(
+      screen.getByText(/Proyek "Mobile Banking" berhasil dihapus/),
+    ).toBeInTheDocument();
+  });
+
+  it("menampilkan error bila hapus proyek ditolak", async () => {
+    const user = userEvent.setup();
+    vi.mocked(projectManagementService.deleteProject).mockRejectedValueOnce(
+      new ApiError(403, "Hanya admin yang dapat menghapus proyek"),
+    );
+    render(<ProjectManagementPage audience="admin" />);
+    await screen.findByText("Mobile Banking");
+
+    await user.click(
+      screen.getByRole("button", { name: "Hapus proyek Mobile Banking" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Hapus proyek" }));
+
+    expect(
+      await screen.findByText("Hanya admin yang dapat menghapus proyek"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("tidak menampilkan hapus proyek global untuk atasan", async () => {
+    render(<ProjectManagementPage audience="atasan" />);
+    await screen.findByText("Mobile Banking");
+
+    expect(
+      screen.queryByRole("button", { name: "Hapus proyek Mobile Banking" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Hapus proyek Mobile Banking dari Rina Talent",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("menghapus proyek dari talent tertentu setelah dikonfirmasi", async () => {
+    const user = userEvent.setup();
+    render(<ProjectManagementPage audience="admin" />);
+    await screen.findByText("Mobile Banking");
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Hapus proyek Mobile Banking dari Rina Talent",
+      }),
+    );
+
+    expect(
+      screen.getByRole("alertdialog", { name: "Hapus proyek dari talent?" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hapus penugasan" }));
+
+    await waitFor(() => {
+      expect(projectManagementService.unassignTalent).toHaveBeenCalledWith(1, 3);
+    });
+    expect(
+      screen.getByText(/Proyek "Mobile Banking" berhasil dihapus dari Rina Talent/),
+    ).toBeInTheDocument();
+  });
+
+  it("menampilkan error bila hapus proyek dari talent ditolak", async () => {
+    const user = userEvent.setup();
+    vi.mocked(projectManagementService.unassignTalent).mockRejectedValueOnce(
+      new ApiError(403, "Tidak memiliki akses ke talent ini"),
+    );
+    render(<ProjectManagementPage audience="atasan" />);
+    await screen.findByText("Mobile Banking");
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Hapus proyek Mobile Banking dari Rina Talent",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Hapus penugasan" }));
+
+    expect(
+      await screen.findByText("Tidak memiliki akses ke talent ini"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 });

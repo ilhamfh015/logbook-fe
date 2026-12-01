@@ -23,6 +23,9 @@ export type TaskMasterData = {
 export type ApiTask = {
   id: number;
   projectId: number | null;
+  projectName?: string | null;
+  clientName?: string | null;
+  color?: string | null;
   taskTypeId: number;
   workStatusId: number | null;
   ticket: string | null;

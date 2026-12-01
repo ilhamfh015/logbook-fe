@@ -60,4 +60,17 @@ export const projectManagementService = {
       },
     );
   },
+
+  deleteProject: async (projectId: number): Promise<void> => {
+    await apiFetch<void>(`/api/project-management/projects/${projectId}`, {
+      method: "DELETE",
+    });
+  },
+
+  unassignTalent: async (projectId: number, talentId: number): Promise<void> => {
+    await apiFetch<void>(
+      `/api/project-management/projects/${projectId}/talents/${talentId}`,
+      { method: "DELETE" },
+    );
+  },
 };
