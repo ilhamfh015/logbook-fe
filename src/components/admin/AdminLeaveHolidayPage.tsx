@@ -11,6 +11,7 @@ import {
   Users,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { canAccessAdminPage } from "@/lib/rolePermissions";
 import { Dialog } from "@/components/shared/Dialog";
 import { ApiError } from "@/services/apiClient";
 import {
@@ -31,7 +32,7 @@ const primaryButtonClass =
 
 export function AdminLeaveHolidayPage() {
   const { user, loading: authLoading } = useAuth();
-  const isAdmin = user?.roles.includes("ADMIN") ?? false;
+  const isAdmin = canAccessAdminPage(user?.roles);
   const [holidays, setHolidays] = useState<AdminHoliday[]>([]);
   const [talents, setTalents] = useState<AdminTalent[]>([]);
   const [leaves, setLeaves] = useState<AdminLeave[]>([]);
