@@ -89,7 +89,8 @@ export function SettingsPageContent() {
     return <LoadingState label="Memeriksa akses..." />;
   }
 
-  const nightShift = timePattern.test(workStart) && timePattern.test(workEnd)
+  const nightShift = timePattern.test(workStart)
+    && timePattern.test(workEnd)
     && toMinutes(workEnd) <= toMinutes(workStart);
 
   return (

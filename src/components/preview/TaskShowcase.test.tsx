@@ -277,6 +277,37 @@ describe("TaskShowcase kalender", () => {
   });
 });
 
+describe("TaskShowcase slot shift malam", () => {
+  beforeEach(setupDefaultMocks);
+
+  it("menyimpan task yang ditambahkan pada slot 24.00 sebagai menit hari berikutnya", async () => {
+    mockedSettings.getSettings.mockResolvedValue({
+      workStart: "20:00",
+      workEnd: "03:00",
+      onboarded: true,
+      activeDate: "2026-11-17",
+    });
+    const user = await renderShowcase();
+
+    await user.click(screen.getByRole("button", { name: "Tambah task pukul 00:00 (+1)" }));
+
+    expect(await screen.findByLabelText(/Mulai/)).toHaveValue("00:00");
+    await user.click(screen.getByRole("button", { name: "Alpha" }));
+    await user.click(screen.getByRole("button", { name: "Development" }));
+    await user.selectOptions(screen.getByRole("combobox"), "60");
+    await user.type(
+      screen.getByRole("textbox", { name: /Ringkasan dan hasil/ }),
+      "Pekerjaan setelah tengah malam.",
+    );
+    await user.click(screen.getByRole("button", { name: "Simpan task" }));
+
+    await waitFor(() => expect(mocked.create).toHaveBeenCalledWith(
+      55,
+      expect.objectContaining({ startTime: "00:00", startMinute: 24 * 60 }),
+    ));
+  });
+});
+
 function toDateKey(date: Date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");

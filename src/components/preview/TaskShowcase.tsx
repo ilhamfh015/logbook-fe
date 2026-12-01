@@ -8,6 +8,8 @@ import { SidePanel } from "@/components/shared/SidePanel";
 import { SubmitHintDialog, type SubmitHintItem } from "@/components/shared/SubmitHintDialog";
 import { TaskForm, type TaskFormField } from "@/components/task/TaskForm";
 import { itemsFromApiError, type ErrorItem } from "@/lib/errorItems";
+import { isBreakTaskType } from "@/lib/taskOptions";
+import { formatClock, toMinutes } from "@/lib/taskTime";
 import { ApiError } from "@/services/apiClient";
 import { logger } from "@/lib/logger";
 import { settingsService } from "@/services/settingsService";
@@ -36,6 +38,7 @@ export function TaskShowcase() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [startTime, setStartTime] = useState("08:00");
+  const [startMinute, setStartMinute] = useState<number | undefined>();
   const [savedTasks, setSavedTasks] = useState<TaskFormDraft[]>([]);
   const [editingTask, setEditingTask] = useState<TaskFormDraft | null>(null);
   const [dailyLogId, setDailyLogId] = useState<number | null>(null);
@@ -55,9 +58,10 @@ export function TaskShowcase() {
     hints: SubmitHintItem[];
   } | null>(null);
   const [withdrawingDailyLog, setWithdrawingDailyLog] = useState(false);
-  const [previousDayTasks, setPreviousDayTasks] = useState<TaskFormDraft[]>([]);
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [masterData, setMasterData] = useState(initialMasterData);
+  const [workStart, setWorkStart] = useState("08:00");
+  const [workEnd, setWorkEnd] = useState("17:00");
   const [lookupLoading, setLookupLoading] = useState(true);
   const [lookupError, setLookupError] = useState("");
   const [formError, setFormError] = useState("");
@@ -83,6 +87,9 @@ export function TaskShowcase() {
   // belum tiba terkunci. Server juga mengirim `editable` sebagai sumber
   // kebenaran, termasuk saat aturan batas hari dimatikan sehingga hari TERLEWAT
   // boleh dibuka kembali menjadi DRAF.
+  const workStartMinute = toMinutes(workStart);
+  const workEndMinute = toMinutes(workEnd);
+
   const readOnly = dailyLogMissing
     ? isPastDate || isFutureDate || !dailyLogEditable
     : !dailyLogEditable;
@@ -119,17 +126,13 @@ export function TaskShowcase() {
     setDailyLogDeadline(null);
     setDailyLogRejectionReason(null);
     setSavedTasks([]);
-    setPreviousDayTasks([]);
 
     const dateKey = formatDate(selectedDate);
-    const previousDate = addDays(selectedDate, -1);
-    const previousDateKey = formatDate(previousDate);
     // Data kalender (libur nasional, cuti, akhir pekan) dimuat bersama Daily Log
     // agar label hari tetap tampil walau Daily Log tanggal itu belum ada.
-    const [logResult, calendarResult, previousLogResult] = await Promise.allSettled([
+    const [logResult, calendarResult] = await Promise.allSettled([
       taskService.getDailyLog(dateKey),
       taskService.getCalendar(dateKey, dateKey),
-      taskService.getDailyLog(previousDateKey),
     ]);
 
     if (currentRequestId !== requestId.current) return false;
@@ -140,14 +143,6 @@ export function TaskShowcase() {
     } else {
       setDayInfo(dayFromLog);
       logger.warn("Gagal memuat kalender hari", { date: dateKey });
-    }
-
-    if (previousLogResult.status === "fulfilled") {
-      setPreviousDayTasks(
-        previousLogResult.value.tasks.map((task) => toTaskDraft(task, projects, masterData)),
-      );
-    } else if (!(previousLogResult.reason instanceof ApiError && previousLogResult.reason.status === 404)) {
-      logger.warn("Gagal memuat Daily Log hari sebelumnya", { date: previousDateKey });
     }
 
     try {
@@ -198,6 +193,11 @@ export function TaskShowcase() {
         setProjects(availableProjects);
         setMasterData(availableMasterData);
         setLookupError("");
+
+        if (settings) {
+          setWorkStart(settings.workStart);
+          setWorkEnd(settings.workEnd);
+        }
 
         const activeDate = settings?.activeDate ?? null;
         if (activeDate) {
@@ -272,13 +272,7 @@ export function TaskShowcase() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const formatTimeFromMinute = (minute: number) => {
-  const h = Math.floor(minute / 60).toString().padStart(2, "0");
-  const m = (minute % 60).toString().padStart(2, "0");
-  return `${h}:${m}`;
-};
-
-const openNewTask = async (time?: string | number) => {
+  const openNewTask = async (time?: string | number) => {
     setNotice("");
     setFormError("");
     setFieldErrors({});
@@ -291,8 +285,9 @@ const openNewTask = async (time?: string | number) => {
       const parsed = Number(time);
       if (Number.isFinite(parsed)) minute = parsed;
     }
-    const suggestedStartTime = minute != null ? formatTimeFromMinute(minute) : "08:00";
+    const suggestedStartTime = minute != null ? formatClock(minute) : workStart;
     setStartTime(suggestedStartTime);
+    setStartMinute(minute);
     logger.info("Membuka form task baru", {
       date: formatDate(selectedDate),
       startTime: suggestedStartTime,
@@ -580,7 +575,8 @@ const openNewTask = async (time?: string | number) => {
         onChangeDate={setSelectedDate}
         onAddTask={(time) => openNewTask(time)}
         savedTasks={savedTasks}
-        previousDayTasks={previousDayTasks}
+        workStartMinute={workStartMinute}
+        workEndMinute={workEndMinute}
         onEditTask={(task) => {
           if (readOnly) return;
           setNotice("");
@@ -616,9 +612,12 @@ const openNewTask = async (time?: string | number) => {
         {dailyLogMissing ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="status">Daily Log untuk tanggal ini belum tersedia. Setelah Daily Log dibuat, task dapat ditambahkan.</p> : null}
         {lookupError ? <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{lookupError}</p> : null}
         <TaskForm
-          key={editingTask?.id ?? `new-task-${startTime}`}
+          key={editingTask?.id ?? `new-task-${startMinute ?? startTime}`}
           initialTask={editingTask}
           initialStartTime={startTime}
+          initialStartMinute={editingTask ? undefined : startMinute}
+          workStart={workStart}
+          workEnd={workEnd}
           continueTasks={editingTask ? [] : continueTasks}
           onCancel={() => { setPanelOpen(false); setEditingTask(null); }}
           onSave={saveTask}
@@ -697,20 +696,23 @@ function toTaskDraft(task: DailyLog["tasks"][number], projects: ProjectOption[],
   const project = projects.find((item) => item.project_id === task.projectId);
   const workStatus = masterData.statuses.find((item) => item.id === task.workStatusId);
   const taskType = masterData.types.find((item) => item.id === task.taskTypeId);
+  const typeName = taskType?.name ?? `Jenis task #${task.taskTypeId}`;
+  const isBreakTask = isBreakTaskType(typeName);
   return {
     id: String(task.id),
-    projectId: task.projectId,
+    projectId: task.projectId ?? undefined,
     taskTypeId: task.taskTypeId,
-    workStatusId: task.workStatusId,
-    project: project?.project_name ?? `Proyek #${task.projectId}`,
+    workStatusId: task.workStatusId ?? undefined,
+    project: isBreakTask ? "" : project?.project_name ?? `Proyek #${task.projectId}`,
     projectColor: project?.color ?? "blue",
     ticket: task.ticket ?? "",
     startTime: task.startTime.slice(0, 5),
+    startMinute: task.startMinute,
     durationMinutes: task.durationMinutes,
-    type: taskType?.name ?? `Jenis task #${task.taskTypeId}`,
-    summary: task.summary,
+    type: typeName,
+    summary: task.summary ?? "",
     obstacle: task.obstacle ?? "",
-    workStatus: workStatus ? toWorkStatus(workStatus.name) : "BERJALAN",
+    workStatus: workStatus ? toWorkStatus(workStatus.name) : isBreakTask ? "SELESAI" : "BERJALAN",
   };
 }
 
@@ -719,12 +721,6 @@ function toWorkStatus(name: string): WorkStatus {
   if (normalized.includes("selesai") || normalized.includes("complete")) return "SELESAI";
   if (normalized.includes("tertahan") || normalized.includes("blocked") || normalized.includes("hold")) return "TERTAHAN";
   return "BERJALAN";
-}
-
-function addDays(date: Date, days: number) {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
 }
 
 function formatDate(date: Date) {

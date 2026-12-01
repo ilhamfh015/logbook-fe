@@ -10,13 +10,16 @@ import {
   Plus,
 } from "lucide-react";
 import { ProjectChip } from "@/components/shared/ProjectChip";
+import { isBreakTaskType } from "@/lib/taskOptions";
 import { buildDaySchedule, SLOT_MINUTES, type ScheduledTask, type TimelineSegment } from "@/lib/timeline";
 import {
   formatClock,
   formatHourLabel,
+  MINUTES_PER_DAY,
   nextStartMinute,
   resolveStartMinute,
   WORKDAY_START_MINUTE,
+  WORKDAY_END_MINUTE,
 } from "@/lib/taskTime";
 import type { DayInfo } from "@/services/taskService";
 import type { ProjectColor, TaskDraft } from "@/types/task";
@@ -33,8 +36,8 @@ type TimelineTask = {
   badge?: string;
   sourceTask?: TaskDraft;
   persisted?: boolean;
-  spill?: boolean;
-  continuesNextDay?: boolean;
+  crossesMidnight?: boolean;
+  isBreak?: boolean;
 };
 
 type TimelinePreviewProps = {
@@ -42,8 +45,6 @@ type TimelinePreviewProps = {
   onChangeDate: (date: Date) => void;
   onAddTask: (startMinute?: number) => void;
   savedTasks: TaskDraft[];
-  /** Task tanggal sebelumnya yang berlanjut melewati tengah malam (hanya untuk ditampilkan). */
-  previousDayTasks?: TaskDraft[];
   onEditTask: (task: TaskDraft) => void;
   onDeleteTask: (id: string) => void;
   loading: boolean;
@@ -62,6 +63,8 @@ type TimelinePreviewProps = {
   withdrawing: boolean;
   onWithdraw: () => void;
   variant?: "talent" | "review";
+  workStartMinute?: number;
+  workEndMinute?: number;
 };
 
 export function TimelinePreview({
@@ -69,7 +72,6 @@ export function TimelinePreview({
   onChangeDate,
   onAddTask,
   savedTasks,
-  previousDayTasks = [],
   onEditTask,
   onDeleteTask,
   loading,
@@ -88,12 +90,12 @@ export function TimelinePreview({
   withdrawing,
   onWithdraw,
   variant = "talent",
+  workStartMinute = WORKDAY_START_MINUTE,
+  workEndMinute = WORKDAY_END_MINUTE,
 }: TimelinePreviewProps) {
   const activeSavedTasks = savedTasks.filter((task) => !task.deletedAt);
-  const schedule = buildDaySchedule(activeSavedTasks, previousDayTasks);
-  const nextStart = nextStartMinute(activeSavedTasks);
-  const previousDayLabel = formatShortDate(addDays(date, -1));
-  const nextDayLabel = formatShortDate(addDays(date, 1));
+  const schedule = buildDaySchedule(activeSavedTasks, workStartMinute, workEndMinute);
+  const nextStart = nextStartMinute(activeSavedTasks, workStartMinute);
   const formattedDate = new Intl.DateTimeFormat("id-ID", {
     weekday: "long",
     day: "2-digit",
@@ -130,17 +132,26 @@ export function TimelinePreview({
     nextDate.setDate(nextDate.getDate() + days);
     onChangeDate(nextDate);
   };
-  const earlyTasks = schedule.early?.tasks ?? [];
-  const ownTasks = [
-    ...earlyTasks.filter((entry) => !entry.spill),
-    ...schedule.main.tasks,
-  ].sort((a, b) => a.start - b.start);
+  const ownTasks = schedule.main.tasks;
+  // Beri satu slot kosong setelah jam mulai yang disarankan agar tombol
+  // "Tambah task" berada pada baris jamnya, termasuk saat jam itu berimpitan
+  // dengan batas linimasa.
+  const displaySegment = {
+    ...schedule.main,
+    endMinute:
+      nextStart === null
+        ? schedule.main.endMinute
+        : Math.max(
+            schedule.main.endMinute,
+            Math.ceil((nextStart + SLOT_MINUTES) / SLOT_MINUTES) * SLOT_MINUTES,
+          ),
+  };
 
   const projectSummaries = Object.values(
     ownTasks.reduce<
       Record<string, { name: string; color: TimelineTask["tone"]; minutes: number }>
     >((summary, entry) => {
-      if (entry.task.type === "Istirahat") return summary;
+      if (isBreakTaskType(entry.task.type)) return summary;
       const projectName = entry.task.project;
       if (!summary[projectName]) {
         summary[projectName] = {
@@ -156,7 +167,7 @@ export function TimelinePreview({
 
   const totalWorkedMinutes = (() => {
     const intervals = ownTasks
-      .filter((entry) => entry.task.type !== "Istirahat")
+      .filter((entry) => !isBreakTaskType(entry.task.type))
       .map((entry) => ({
         start: entry.start,
         end: resolveStartMinute(entry.task) + entry.task.durationMinutes,
@@ -380,76 +391,23 @@ export function TimelinePreview({
         role={variant === "review" ? "group" : undefined}
         className="mt-5 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm sm:p-3 lg:p-4"
       >
-        {schedule.early ? (
-          <div className="mb-4">
-            <p className="mb-2 flex flex-wrap items-center gap-2 px-1 text-xs font-semibold text-slate-600">
-              <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-indigo-700">
-                Dini hari
-              </span>
-              <span className="font-normal text-slate-500">
-                00.00–08.00. Jam setelah tengah malam ditampilkan di tanggal ini.
-              </span>
-            </p>
-            <SegmentGrid
-              segment={schedule.early}
-              variant={variant}
-              readOnly={readOnly}
-              onAddTask={onAddTask}
-              onEditTask={onEditTask}
-              spillLabel={previousDayLabel}
-              hideLastLabel={schedule.early.endMinute >= WORKDAY_START_MINUTE}
-            />
-            {schedule.early.endMinute < WORKDAY_START_MINUTE ? (
-              // Jam 08.00 tetap jadi awal segmen jam kerja, jadi selang di
-              // antaranya dipisahkan dengan pembatas agar linimasa tidak
-              // terlihat menyatu.
-              <div
-                aria-hidden="true"
-                className="mt-3 grid grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[3.75rem_minmax(0,1fr)] sm:gap-3"
-              >
-                <span />
-                <span className="flex items-center gap-2 sm:gap-3">
-                  <span className="h-px flex-1 border-t border-dashed border-slate-300" />
-                  <span className="shrink-0 rounded-full border border-dashed border-slate-300 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-500">
-                    {formatBoundary(schedule.early.endMinute)} →{" "}
-                    {formatHourLabel(WORKDAY_START_MINUTE)}
-                  </span>
-                  <span className="h-px flex-1 border-t border-dashed border-slate-300" />
-                </span>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
         <SegmentGrid
-          segment={schedule.main}
+          segment={displaySegment}
           variant={variant}
           readOnly={readOnly}
+          nextStart={nextStart}
           onAddTask={onAddTask}
           onEditTask={onEditTask}
-          spillLabel={previousDayLabel}
-          showBreak
         />
 
-        {variant === "talent" && !readOnly ? (
-          nextStart === null ? (
-            <p
-              className="ml-[3.75rem] mt-3 rounded-xl border border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:ml-[4.5rem]"
-              role="status"
-            >
-              Task terakhir berlanjut melewati tengah malam. Lanjutannya (00.00–08.00)
-              diisi pada tanggal {nextDayLabel}.
-            </p>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onAddTask(nextStart)}
-              className="ml-[3.75rem] mt-3 flex h-12 w-[calc(100%-3.75rem)] items-center justify-center rounded-xl border border-dashed border-brand bg-white text-sm font-semibold text-brand transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:ml-[4.5rem] sm:w-[calc(100%-4.5rem)]"
-            >
-              <Plus size={18} className="mr-2" />
-              Tambah task mulai {formatClock(nextStart, ".")}
-            </button>
-          )
+        {variant === "talent" && !readOnly && nextStart === null ? (
+          <p
+            className="ml-[3.75rem] mt-3 rounded-xl border border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:ml-[4.5rem]"
+            role="status"
+          >
+            Task terakhir berlanjut melewati tengah malam dan tetap tampil di Daily Log tanggal ini
+            (ditandai +1).
+          </p>
         ) : null}
       </div>
 
@@ -476,13 +434,7 @@ export function TimelinePreview({
               </li>
             ) : null}
             {ownTasks.map((entry) => {
-              const segment =
-                entry.start < schedule.main.startMinute && schedule.early
-                  ? schedule.early
-                  : schedule.main;
-              const task = toTimelineTask(entry, segment, previousDayLabel);
-              const continuesNextDay =
-                entry.continuesNextDay && entry.start >= schedule.main.startMinute;
+              const task = toTimelineTask(entry, schedule.main);
               return (
                 <li
                   key={`list-${task.id}`}
@@ -491,13 +443,16 @@ export function TimelinePreview({
                   <div className="min-w-0">
                     <p className="text-sm font-semibold">{task.title}</p>
                     <p className="mt-1 text-xs text-slate-500">
-                      {task.project} · {formatClock(entry.start)} ·{" "}
+                      {task.project} · {formatClock(entry.start)} →{" "}
+                      {formatClock(entry.end)}
+                      {entry.crossesMidnight ? " (+1)" : ""} ·{" "}
                       {formatDuration(entry.task.durationMinutes)}
-                      {continuesNextDay ? ` · berlanjut ke ${nextDayLabel}` : null}
                     </p>
-                    <p className="mt-1 text-sm text-slate-600">
-                      {entry.task.summary}
-                    </p>
+                    {task.isBreak ? null : (
+                      <p className="mt-1 text-sm text-slate-600">
+                        {entry.task.summary}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     {task.sourceTask ? (
@@ -541,22 +496,31 @@ function SegmentGrid({
   segment,
   variant,
   readOnly,
+  nextStart,
   onAddTask,
   onEditTask,
-  spillLabel,
-  showBreak = false,
-  hideLastLabel = false,
 }: {
   segment: TimelineSegment;
   variant: "talent" | "review";
   readOnly: boolean;
+  nextStart: number | null;
   onAddTask: (startMinute?: number) => void;
   onEditTask: (task: TaskDraft) => void;
-  spillLabel: string;
-  showBreak?: boolean;
-  hideLastLabel?: boolean;
 }) {
   const slots = Math.max(1, Math.round((segment.endMinute - segment.startMinute) / SLOT_MINUTES));
+  const addTaskRow =
+    nextStart === null
+      ? null
+      : Math.min(
+          slots,
+          Math.max(
+            1,
+            Math.floor(
+              (Math.ceil(nextStart / SLOT_MINUTES) * SLOT_MINUTES - segment.startMinute) /
+                SLOT_MINUTES,
+            ) + 1,
+          ),
+        );
   const hourMarks = (() => {
     const marks: Array<{ minute: number; label: string }> = [];
     for (let minute = segment.startMinute; minute < segment.endMinute; minute += 60) {
@@ -567,8 +531,7 @@ function SegmentGrid({
     marks.push({ minute: segment.endMinute, label: formatBoundary(segment.endMinute) });
     return marks;
   })();
-  const { positioned, columns } = positionTasks(segment, spillLabel);
-  const breakRow = showBreak ? (12 * 60 - segment.startMinute) / SLOT_MINUTES + 1 : null;
+  const { positioned, columns } = positionTasks(segment);
 
   return (
     <div className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-2 sm:grid-cols-[3.75rem_minmax(0,1fr)] sm:gap-3">
@@ -579,22 +542,17 @@ function SegmentGrid({
           gridTemplateRows: `repeat(${slots}, minmax(0, 40px)) 24px`,
         }}
       >
-        {hourMarks.map((mark, index) => {
-          // Jam penutup segmen dini hari (08.00) juga menjadi jam pembuka
-          // segmen jam kerja, jadi cukup ditampilkan sekali.
-          if (hideLastLabel && index === hourMarks.length - 1) return null;
-          return (
-            <div
-              key={mark.minute}
-              className="pt-1 text-xs font-medium text-slate-500 sm:text-sm"
-              style={{
-                gridRow: (mark.minute - segment.startMinute) / SLOT_MINUTES + 1,
-              }}
-            >
-              {mark.label}
-            </div>
-          );
-        })}
+        {hourMarks.map((mark) => (
+          <div
+            key={mark.minute}
+            className="pt-1 text-xs font-medium text-slate-500 sm:text-sm"
+            style={{
+              gridRow: (mark.minute - segment.startMinute) / SLOT_MINUTES + 1,
+            }}
+          >
+            {mark.label}
+          </div>
+        ))}
       </div>
       <div
         className="relative grid min-w-0 gap-x-1.5 sm:gap-x-2"
@@ -610,7 +568,7 @@ function SegmentGrid({
                 <button
                   key={index}
                   type="button"
-                  aria-label={`Tambah task pukul ${formatClock(slotStart)}`}
+                  aria-label={`Tambah task pukul ${formatClock(slotStart)}${slotStart >= MINUTES_PER_DAY ? " (+1)" : ""}`}
                   onClick={() => onAddTask(slotStart)}
                   disabled={readOnly}
                   className={`col-span-full h-full border-t border-slate-100 bg-transparent text-left ${
@@ -632,14 +590,16 @@ function SegmentGrid({
             variant={variant}
           />
         ))}
-        {breakRow !== null ? (
-          <div
-            className="z-10 flex items-center rounded-xl border border-dashed border-slate-300 bg-white px-3 text-sm text-slate-500"
-            style={{ gridRow: `${breakRow} / span 2`, gridColumn: "1 / -1" }}
+        {variant === "talent" && !readOnly && nextStart !== null && addTaskRow !== null ? (
+          <button
+            type="button"
+            onClick={() => onAddTask(nextStart)}
+            className="z-20 col-span-full flex h-10 w-full items-center justify-center rounded-xl border border-dashed border-brand bg-white text-sm font-semibold text-brand transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            style={{ gridRow: `${addTaskRow} / span 1` }}
           >
-            <Coffee size={18} className="mr-3 shrink-0" />
-            Istirahat
-          </div>
+            <Plus size={18} className="mr-2" />
+            Tambah task mulai {formatClock(nextStart, ".")}
+          </button>
         ) : null}
       </div>
     </div>
@@ -649,13 +609,13 @@ function SegmentGrid({
 function toTimelineTask(
   entry: ScheduledTask,
   segment: TimelineSegment,
-  spillLabel: string,
 ): TimelineTask {
   const startSlot = Math.round((entry.start - segment.startMinute) / SLOT_MINUTES) + 1;
   const durationSlots = Math.max(
     1,
     Math.ceil((entry.end - entry.start) / SLOT_MINUTES),
   );
+  const isBreak = isBreakTaskType(entry.task.type);
   const workStatusBadge =
     entry.task.workStatus === "BERJALAN"
       ? "Berjalan"
@@ -667,30 +627,30 @@ function toTimelineTask(
 
   return {
     id: entry.task.id ?? `saved-${entry.task.startTime}-${entry.task.ticket}-${entry.start}`,
-    project: entry.task.project,
+    project: isBreak ? "Istirahat" : entry.task.project,
     title: `${entry.task.type}${entry.task.ticket ? ` · ${entry.task.ticket}` : ""} · ${formatDuration(entry.task.durationMinutes)}`,
-    description: entry.task.summary,
-    tone: entry.task.projectColor,
+    description: isBreak ? "" : entry.task.summary,
+    tone: isBreak ? "slate" : entry.task.projectColor,
     startSlot,
     durationSlots,
     column: 0,
-    badge: entry.spill ? `Lanjutan ${spillLabel}` : workStatusBadge,
+    badge: entry.crossesMidnight ? "Lewat hari (+1)" : isBreak ? undefined : workStatusBadge,
     sourceTask: entry.task,
     persisted: Boolean(entry.task.id),
-    spill: entry.spill,
-    continuesNextDay: entry.continuesNextDay,
+    crossesMidnight: entry.crossesMidnight,
+    isBreak,
   };
 }
 
-function positionTasks(segment: TimelineSegment, spillLabel: string) {
+function positionTasks(segment: TimelineSegment) {
   const positioned: TimelineTask[] = [];
   let maxColumn = 0;
 
   for (const entry of segment.tasks) {
-    const task = toTimelineTask(entry, segment, spillLabel);
+    const task = toTimelineTask(entry, segment);
     const hasOverlap = segment.tasks.some((other) => {
       if (other === entry) return false;
-      const otherTask = toTimelineTask(other, segment, spillLabel);
+      const otherTask = toTimelineTask(other, segment);
       return (
         task.startSlot < otherTask.startSlot + otherTask.durationSlots &&
         otherTask.startSlot < task.startSlot + task.durationSlots
@@ -742,21 +702,11 @@ export function formatDuration(minutes: number) {
   return remainder ? `${hours} j ${remainder} m` : `${hours} j`;
 }
 
-function addDays(date: Date, days: number) {
-  const nextDate = new Date(date);
-  nextDate.setDate(nextDate.getDate() + days);
-  return nextDate;
-}
-
-function formatShortDate(date: Date) {
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-  }).format(date);
-}
-
-/** Label batas jam: jam bulat ditulis 08.00, selain itu 05.30. */
+/** Label batas jam: jam bulat ditulis 08.00, selain itu 05.30, lewat hari diberi +1. */
 function formatBoundary(totalMinutes: number) {
+  if (totalMinutes > MINUTES_PER_DAY) {
+    return `${formatClock(totalMinutes, ".")} (+1)`;
+  }
   return totalMinutes % 60 === 0
     ? formatHourLabel(totalMinutes)
     : formatClock(totalMinutes, ".");
@@ -773,12 +723,9 @@ function TimelineBlock({
   readOnly: boolean;
   variant: "talent" | "review";
 }) {
-  const orange = task.tone === "orange";
+  const orange = !task.isBreak && task.tone === "orange";
   const interactive =
-    variant === "talent" &&
-    Boolean(task.sourceTask) &&
-    !task.spill &&
-    !readOnly;
+    variant === "talent" && Boolean(task.sourceTask) && !readOnly;
   const reviewTitle = [
     task.project,
     task.title,
@@ -789,6 +736,7 @@ function TimelineBlock({
     .filter(Boolean)
     .join(" · ");
   const gridColumn = task.column === 0 ? "1 / -1" : String(task.column);
+
   return (
     <article
       onClick={
@@ -819,8 +767,8 @@ function TimelineBlock({
           ? "rounded-lg border p-1 sm:p-1.5"
           : "rounded-xl border p-2.5 sm:p-3 lg:p-4"
       } ${
-        task.spill
-          ? "border-dashed border-slate-300 bg-slate-50"
+        task.isBreak
+          ? "border-slate-300 bg-slate-50"
           : orange
             ? "border-orange-200 bg-orange-50"
             : "border-blue-200 bg-blue-50"
@@ -828,7 +776,7 @@ function TimelineBlock({
       style={{
         gridRow: `${task.startSlot} / span ${task.durationSlots}`,
         gridColumn,
-        ...(task.tone.startsWith("#") && !task.spill
+        ...(task.tone.startsWith("#")
           ? { borderColor: task.tone, backgroundColor: `${task.tone}18` }
           : {}),
       }}
@@ -889,35 +837,32 @@ function TimelineBlock({
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={`inline-flex max-w-full items-center gap-2 truncate rounded-full px-2.5 py-1 text-[10px] font-bold sm:px-3 sm:text-xs ${
-                task.spill
+                task.isBreak
                   ? "bg-slate-200 text-slate-700"
                   : orange
                     ? "bg-orange-100 text-orange-700"
                     : "bg-blue-100 text-blue-700"
               }`}
             >
-              <Folder size={13} className="shrink-0" />
+              {task.isBreak ? (
+                <Coffee size={13} className="shrink-0" />
+              ) : (
+                <Folder size={13} className="shrink-0" />
+              )}
               {task.project}
             </span>
 
             {task.badge ? (
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold sm:text-xs ${
-                  task.spill
-                    ? "bg-slate-200 text-slate-700"
-                    : task.badge === "Selesai"
-                      ? "bg-green-100 text-green-700"
-                      : task.badge === "Berjalan"
-                        ? "bg-blue-100 text-blue-700"
-                        : "bg-orange-100 text-orange-700"
+                  task.badge === "Selesai"
+                    ? "bg-green-100 text-green-700"
+                    : task.badge === "Berjalan"
+                      ? "bg-blue-100 text-blue-700"
+                      : "bg-orange-100 text-orange-700"
                 }`}
               >
                 {task.badge}
-              </span>
-            ) : null}
-            {task.continuesNextDay && !task.spill ? (
-              <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">
-                Lanjut setelah 24.00
               </span>
             ) : null}
           </div>

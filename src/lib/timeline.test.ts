@@ -28,76 +28,71 @@ describe("taskTime", () => {
     expect(formatClock(1500)).toBe("01:00");
   });
 
-  it("menyarankan jam selesai task terakhir, atau null bila lewat tengah malam", () => {
+  it("menggunakan jam mulai kerja saat belum ada task", () => {
     expect(nextStartMinute([])).toBe(480);
+    expect(nextStartMinute([], 20 * 60)).toBe(1200);
+  });
+
+  it("menyarankan jam selesai task terakhir, atau null bila lewat tengah malam", () => {
     expect(nextStartMinute([task({ startMinute: 1080, durationMinutes: 90 })])).toBe(1170);
     expect(nextStartMinute([task({ startMinute: 23 * 60, durationMinutes: 120 })])).toBeNull();
   });
 });
 
 describe("buildDaySchedule", () => {
-  it("memotong task yang melewati tengah malam di batas 24.00", () => {
-    const schedule = buildDaySchedule([task({ startMinute: 23 * 60, durationMinutes: 120 })]);
+  it("menyatukan task yang mulai sebelum jam kerja tanpa terpotong", () => {
+    const schedule = buildDaySchedule([
+      task({ startTime: "06:00", startMinute: 6 * 60, durationMinutes: 240 }),
+    ]);
 
-    expect(schedule.early).toBeNull();
-    expect(schedule.main.endMinute).toBe(24 * 60);
+    expect(schedule.main.startMinute).toBe(6 * 60);
     expect(schedule.main.tasks).toHaveLength(1);
     expect(schedule.main.tasks[0]).toMatchObject({
-      start: 23 * 60,
-      end: 24 * 60,
-      continuesNextDay: true,
-      spill: false,
+      start: 6 * 60,
+      end: 10 * 60,
+      crossesMidnight: false,
     });
   });
 
-  it("menampilkan bagian dini hari dari task hari sebelumnya", () => {
-    const schedule = buildDaySchedule(
-      [],
-      [task({ startMinute: 23 * 60, durationMinutes: 120 })],
-    );
+  it("menyimpan task 22.30 selama 3 jam sebagai satu blok di tanggal yang sama", () => {
+    const schedule = buildDaySchedule([
+      task({ startTime: "22:30", startMinute: 22 * 60 + 30, durationMinutes: 180 }),
+    ]);
 
-    expect(schedule.early).not.toBeNull();
-    expect(schedule.early?.tasks).toHaveLength(1);
-    expect(schedule.early?.tasks[0]).toMatchObject({
-      start: 0,
-      end: 60,
-      spill: true,
+    expect(schedule.main.tasks).toHaveLength(1);
+    expect(schedule.main.tasks[0]).toMatchObject({
+      start: 22 * 60 + 30,
+      end: 25 * 60 + 30,
+      crossesMidnight: true,
     });
-    // 00.00 - 01.00 ditambah satu jam berikutnya untuk menambah task.
-    expect(schedule.early?.endMinute).toBe(120);
+    expect(schedule.main.endMinute).toBe(25 * 60 + 30);
   });
 
-  it("menampilkan tepat satu jam setelah task dini hari berakhir", () => {
-    const schedule = buildDaySchedule(
-      [],
-      [task({ startMinute: 23 * 60, durationMinutes: 320 })],
-    );
+  it("mempertahankan task yang memang dimulai setelah tengah malam pada Daily Log yang sama", () => {
+    const schedule = buildDaySchedule([
+      task({ startTime: "00:30", startMinute: 1470, durationMinutes: 60 }),
+    ]);
 
-    // Task selesai 04.20, jadi area tambahan berhenti tepat satu jam kemudian
-    // dan dibulatkan ke slot 30 menit: 05.30.
-    expect(schedule.early?.endMinute).toBe(5 * 60 + 30);
+    expect(schedule.main.tasks).toHaveLength(1);
+    expect(schedule.main.tasks[0]).toMatchObject({
+      start: 1470,
+      end: 1530,
+      crossesMidnight: true,
+    });
   });
 
-  it("menampilkan task dini hari milik tanggal itu sendiri sebagai task yang bisa diubah", () => {
-    const schedule = buildDaySchedule([task({ startMinute: 90, durationMinutes: 30 })]);
+  it("merentang linimasa sampai jam selesai shift malam", () => {
+    const schedule = buildDaySchedule([], 20 * 60, 3 * 60);
 
-    expect(schedule.early?.tasks).toHaveLength(1);
-    expect(schedule.early?.tasks[0]).toMatchObject({ start: 90, end: 120, spill: false });
+    expect(schedule.main.startMinute).toBe(20 * 60);
+    expect(schedule.main.endMinute).toBe(27 * 60);
     expect(schedule.main.tasks).toHaveLength(0);
   });
 
-  it("membatasi segmen dini hari maksimal 08.00", () => {
-    const schedule = buildDaySchedule(
-      [task({ startMinute: 7 * 60 + 30, durationMinutes: 120 })],
-    );
-
-    expect(schedule.early?.endMinute).toBe(480);
-  });
-
-  it("tidak menampilkan segmen dini hari bila tidak ada task lewat tengah malam", () => {
+  it("memakai jam kerja normal bila tidak ada task dan bukan shift malam", () => {
     const schedule = buildDaySchedule([task({ startMinute: 9 * 60, durationMinutes: 60 })]);
 
-    expect(schedule.early).toBeNull();
+    expect(schedule.main.startMinute).toBe(8 * 60);
     expect(schedule.main.endMinute).toBe(17 * 60);
   });
 });

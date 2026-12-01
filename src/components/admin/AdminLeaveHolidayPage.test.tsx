@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminLeaveHolidayPage } from "@/components/admin/AdminLeaveHolidayPage";
 import { adminService, type AdminLeave, type AdminTalent } from "@/services/adminService";
@@ -49,6 +50,21 @@ describe("AdminLeaveHolidayPage kolom Talent", () => {
     await waitFor(() => {
       expect(screen.getByRole("cell", { name: "Rina Talent" })).toBeInTheDocument();
     });
+  });
+
+  it("menampilkan daftar nama talent pada dropdown tambah cuti", async () => {
+    const user = userEvent.setup();
+    vi.mocked(adminService.getLeaves).mockResolvedValue([]);
+
+    render(<AdminLeaveHolidayPage />);
+
+    const select = await screen.findByRole("combobox", { name: "Talent" });
+    expect(screen.getByText("Pilih atau cari talent...")).toBeInTheDocument();
+
+    await user.click(select);
+
+    const listbox = await screen.findByRole("listbox");
+    expect(within(listbox).getByRole("option", { name: "Rina Talent" })).toBeInTheDocument();
   });
 
   it("memakai daftar talent sebagai fallback bila respons API tanpa full_name", async () => {

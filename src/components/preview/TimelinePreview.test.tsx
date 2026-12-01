@@ -19,16 +19,33 @@ function overnightTask(overrides: Partial<TaskDraft> = {}): TaskDraft {
   };
 }
 
+function breakTask(overrides: Partial<TaskDraft> = {}): TaskDraft {
+  return {
+    project: "",
+    projectColor: "blue",
+    ticket: "",
+    startTime: "10:30",
+    startMinute: 10 * 60 + 30,
+    durationMinutes: 30,
+    type: "Istirahat",
+    summary: "",
+    workStatus: "SELESAI",
+    ...overrides,
+  };
+}
+
 function renderTimeline({
   date = new Date("2026-11-17T00:00:00"),
   savedTasks = [],
-  previousDayTasks = [],
   onAddTask = vi.fn(),
+  workStartMinute,
+  workEndMinute,
 }: {
   date?: Date;
   savedTasks?: TaskDraft[];
-  previousDayTasks?: TaskDraft[];
   onAddTask?: (startMinute?: number) => void;
+  workStartMinute?: number;
+  workEndMinute?: number;
 } = {}) {
   render(
     <TimelinePreview
@@ -36,7 +53,6 @@ function renderTimeline({
       onChangeDate={vi.fn()}
       onAddTask={onAddTask}
       savedTasks={savedTasks}
-      previousDayTasks={previousDayTasks}
       onEditTask={vi.fn()}
       onDeleteTask={vi.fn()}
       loading={false}
@@ -54,6 +70,8 @@ function renderTimeline({
       onSubmit={vi.fn()}
       withdrawing={false}
       onWithdraw={vi.fn()}
+      workStartMinute={workStartMinute}
+      workEndMinute={workEndMinute}
     />,
   );
 }
@@ -84,87 +102,130 @@ describe("TimelinePreview", () => {
     });
   });
 
-  it("berhenti di 24.00 dan tidak menampilkan jam 25, 26, 27", () => {
-    renderTimeline({ savedTasks: [overnightTask()] });
+  it("menampilkan task 22.30 selama 3 jam sebagai satu blok bertanda +1 pada tanggal yang sama", () => {
+    renderTimeline({
+      savedTasks: [
+        overnightTask({
+          startTime: "22:30",
+          startMinute: 22 * 60 + 30,
+          durationMinutes: 180,
+        }),
+      ],
+    });
 
     expect(screen.getByText("24.00")).toBeInTheDocument();
-    expect(screen.queryByText("25.00")).not.toBeInTheDocument();
-    expect(screen.queryByText("26.00")).not.toBeInTheDocument();
-    expect(screen.getByText("Lanjut setelah 24.00")).toBeInTheDocument();
+    expect(screen.getByText("01.00 (+1)")).toBeInTheDocument();
+    expect(screen.getByText("01.30 (+1)")).toBeInTheDocument();
+    expect(screen.getByText("Lewat hari (+1)")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Development/ })).toHaveLength(1);
+    expect(screen.getByText(/22:30/)).toBeInTheDocument();
+  });
+
+  it("tidak menampilkan blok task hari berikutnya pada linimasa hari ini", () => {
+    renderTimeline();
+
+    expect(screen.queryByText(/Lanjutan/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Development/ })).not.toBeInTheDocument();
+  });
+
+  it("memakai jam kerja shift malam sebagai awal linimasa saat belum ada task", () => {
+    renderTimeline({ workStartMinute: 20 * 60, workEndMinute: 3 * 60 });
+
+    expect(screen.getByText("20.00")).toBeInTheDocument();
+    expect(screen.getByText("03.00 (+1)")).toBeInTheDocument();
     expect(
-      screen.getByText(/Lanjutannya \(00.00–08.00\) diisi pada tanggal 18 Nov/),
-    ).toBeInTheDocument();
+      screen.getByRole("button", { name: "Tambah task mulai 20.00" }),
+    ).toHaveStyle({ gridRow: "1 / span 1" });
   });
 
-  it("menampilkan overtime hari sebelumnya pada tanggal berikutnya sebagai bagian dini hari", () => {
-    renderTimeline({
-      date: new Date("2026-11-18T00:00:00"),
-      previousDayTasks: [overnightTask()],
-    });
-
-    expect(screen.getByText("Dini hari")).toBeInTheDocument();
-    expect(screen.getByText("00.00")).toBeInTheDocument();
-    expect(screen.getByText("02.00")).toBeInTheDocument();
-    expect(screen.getByText("Lanjutan 17 Nov")).toBeInTheDocument();
-    // Bagian lanjutan milik hari sebelumnya tidak dapat diubah dari sini.
-    expect(
-      screen.queryByRole("button", { name: /Development/ }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("memberi pembatas antara jam penutup dini hari dan segmen 08.00", () => {
-    renderTimeline({
-      date: new Date("2026-11-18T00:00:00"),
-      // Selesai pukul 03.00, jadi jam penutup yang ditampilkan 04.00.
-      previousDayTasks: [
-        overnightTask({ startMinute: 23 * 60, durationMinutes: 240 }),
-      ],
-    });
-
-    expect(screen.getByText("04.00 → 08.00")).toBeInTheDocument();
-    // Label 08.00 tetap satu karena jam penutup dini hari berhenti di 04.00.
-    expect(screen.getAllByText("08.00")).toHaveLength(1);
-  });
-
-  it("tidak menampilkan pembatas bila overtime sudah mencapai 08.00", () => {
-    renderTimeline({
-      date: new Date("2026-11-18T00:00:00"),
-      previousDayTasks: [
-        overnightTask({ startMinute: 23 * 60, durationMinutes: 600 }),
-      ],
-    });
-
-    expect(screen.queryByText(/→ 08\.00/)).not.toBeInTheDocument();
-    expect(screen.getAllByText("08.00")).toHaveLength(1);
-  });
-
-  it("membatasi area tambahan tepat satu jam setelah task berakhir", () => {
-    renderTimeline({
-      date: new Date("2026-11-18T00:00:00"),
-      // Task selesai 04.20, jadi area tambahan berhenti di 05.30.
-      previousDayTasks: [
-        overnightTask({ startMinute: 23 * 60, durationMinutes: 320 }),
-      ],
-    });
-
-    expect(screen.getByText("05.30")).toBeInTheDocument();
-    expect(screen.getByText("05.30 → 08.00")).toBeInTheDocument();
-    expect(screen.queryByText("06.00")).not.toBeInTheDocument();
-    expect(screen.getAllByText("08.00")).toHaveLength(1);
-  });
-
-  it("mengirim menit absolut saat slot dini hari diklik", async () => {
+  it("mengizinkan tambah task pada slot setelah tengah malam untuk shift malam", async () => {
     const user = userEvent.setup();
     const onAddTask = vi.fn();
     renderTimeline({
-      date: new Date("2026-11-18T00:00:00"),
-      previousDayTasks: [overnightTask()],
       onAddTask,
+      workStartMinute: 20 * 60,
+      workEndMinute: 3 * 60,
     });
 
-    await user.click(screen.getByRole("button", { name: "Tambah task pukul 01:30" }));
+    const slot = screen.getByRole("button", { name: "Tambah task pukul 00:00 (+1)" });
+    expect(slot).toBeEnabled();
 
-    expect(onAddTask).toHaveBeenCalledWith(90);
+    await user.click(slot);
+    expect(onAddTask).toHaveBeenCalledWith(24 * 60);
+  });
+
+  it("menyatukan task yang mulai sebelum jam kerja dalam satu blok", () => {
+    renderTimeline({
+      savedTasks: [
+        overnightTask({
+          startTime: "06:00",
+          startMinute: 6 * 60,
+          durationMinutes: 240,
+        }),
+      ],
+    });
+
+    expect(screen.getByText("06.00")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Development/ })).toHaveStyle({
+      gridRow: "1 / span 8",
+    });
+  });
+
+  it("mengirim menit slot yang diklik ke form", async () => {
+    const user = userEvent.setup();
+    const onAddTask = vi.fn();
+    renderTimeline({ onAddTask });
+
+    await user.click(screen.getByRole("button", { name: "Tambah task pukul 09:30" }));
+
+    expect(onAddTask).toHaveBeenCalledWith(570);
+  });
+
+  it("menaruh tombol Tambah task pada baris jam mulai berikutnya", async () => {
+    const user = userEvent.setup();
+    const onAddTask = vi.fn();
+    renderTimeline({
+      onAddTask,
+      savedTasks: [
+        {
+          project: "Alpha",
+          projectColor: "blue",
+          ticket: "",
+          startTime: "08:00",
+          durationMinutes: 60,
+          type: "Development",
+          summary: "Menyelesaikan fitur",
+          workStatus: "BERJALAN",
+        },
+      ],
+    });
+
+    const addButton = screen.getByRole("button", { name: "Tambah task mulai 09.00" });
+    expect(addButton).toHaveStyle({ gridRow: "3 / span 1" });
+
+    await user.click(addButton);
+    expect(onAddTask).toHaveBeenCalledWith(540);
+  });
+
+  it("tetap menaruh tombol Tambah task pada baris jam ketika jam itu adalah batas linimasa", () => {
+    renderTimeline({
+      savedTasks: [
+        {
+          project: "Alpha",
+          projectColor: "blue",
+          ticket: "",
+          startTime: "08:00",
+          durationMinutes: 540,
+          type: "Development",
+          summary: "Menyelesaikan fitur",
+          workStatus: "BERJALAN",
+        },
+      ],
+    });
+
+    expect(screen.getByRole("button", { name: "Tambah task mulai 17.00" })).toHaveStyle({
+      gridRow: "19 / span 1",
+    });
   });
 
   it("menampilkan task dini hari milik tanggal itu sebagai task yang dapat diedit", () => {
@@ -193,8 +254,7 @@ describe("TimelinePreview", () => {
         onChangeDate={onChangeDate}
         onAddTask={vi.fn()}
         savedTasks={[]}
-        previousDayTasks={[]}
-        onEditTask={vi.fn()}
+          onEditTask={vi.fn()}
         onDeleteTask={vi.fn()}
         loading={false}
         emptyMessage=""
@@ -230,8 +290,7 @@ describe("TimelinePreview", () => {
         onChangeDate={onChangeDate}
         onAddTask={vi.fn()}
         savedTasks={[]}
-        previousDayTasks={[]}
-        onEditTask={vi.fn()}
+          onEditTask={vi.fn()}
         onDeleteTask={vi.fn()}
         loading={false}
         emptyMessage=""
@@ -265,8 +324,7 @@ describe("TimelinePreview", () => {
         onChangeDate={vi.fn()}
         onAddTask={vi.fn()}
         savedTasks={[]}
-        previousDayTasks={[]}
-        onEditTask={vi.fn()}
+          onEditTask={vi.fn()}
         onDeleteTask={vi.fn()}
         loading={false}
         emptyMessage=""
@@ -296,8 +354,7 @@ describe("TimelinePreview", () => {
         onChangeDate={vi.fn()}
         onAddTask={vi.fn()}
         savedTasks={[]}
-        previousDayTasks={[]}
-        onEditTask={vi.fn()}
+          onEditTask={vi.fn()}
         onDeleteTask={vi.fn()}
         loading={false}
         emptyMessage=""
@@ -327,8 +384,7 @@ describe("TimelinePreview", () => {
         onChangeDate={vi.fn()}
         onAddTask={vi.fn()}
         savedTasks={[]}
-        previousDayTasks={[]}
-        onEditTask={vi.fn()}
+          onEditTask={vi.fn()}
         onDeleteTask={vi.fn()}
         loading={false}
         emptyMessage=""
@@ -358,8 +414,7 @@ describe("TimelinePreview", () => {
         onChangeDate={vi.fn()}
         onAddTask={vi.fn()}
         savedTasks={[]}
-        previousDayTasks={[]}
-        onEditTask={vi.fn()}
+          onEditTask={vi.fn()}
         onDeleteTask={vi.fn()}
         loading={false}
         emptyMessage=""
@@ -380,6 +435,36 @@ describe("TimelinePreview", () => {
     );
 
     expect(screen.getByText("Tanggal ini sudah lewat sehingga Daily Log terkunci.")).toBeInTheDocument();
+  });
+
+  it("tidak menampilkan baris istirahat statis pada jam 12.00", () => {
+    renderTimeline();
+
+    expect(screen.queryByText("Istirahat")).not.toBeInTheDocument();
+  });
+
+  it("menampilkan istirahat sesuai jam inputan dan tidak menghitungnya sebagai jam kerja", () => {
+    renderTimeline({
+      savedTasks: [
+        {
+          project: "Alpha",
+          projectColor: "blue",
+          ticket: "",
+          startTime: "08:00",
+          durationMinutes: 60,
+          type: "Development",
+          summary: "Menyelesaikan fitur",
+          workStatus: "BERJALAN",
+        },
+        breakTask(),
+      ],
+    });
+
+    expect(screen.getByRole("button", { name: /Istirahat/ })).toHaveStyle({
+      gridRow: "6 / span 1",
+    });
+    expect(screen.queryByText("1 j 30 m")).not.toBeInTheDocument();
+    expect(screen.getByText("1 j")).toBeInTheDocument();
   });
 
   it("membagi 2 task yang overlap menjadi 2 kolom proporsional", () => {

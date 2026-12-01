@@ -1,4 +1,5 @@
 import { apiFetch } from "@/services/apiClient";
+import { isBreakTaskType } from "@/lib/taskOptions";
 import { resolveStartMinute } from "@/lib/taskTime";
 import type { TaskDraft } from "@/types/task";
 
@@ -21,14 +22,14 @@ export type TaskMasterData = {
 
 export type ApiTask = {
   id: number;
-  projectId: number;
+  projectId: number | null;
   taskTypeId: number;
-  workStatusId: number;
+  workStatusId: number | null;
   ticket: string | null;
   startTime: string;
   startMinute: number;
   durationMinutes: number;
-  summary: string;
+  summary: string | null;
   obstacle: string | null;
 };
 
@@ -88,14 +89,14 @@ export type DailyLog = {
 };
 
 type TaskRequest = {
-  projectId: number;
+  projectId: number | null;
   taskTypeId: number;
-  workStatusId: number;
+  workStatusId: number | null;
   ticket: string | null;
   startTime: string;
   startMinute: number;
   durationMinutes: number;
-  summary: string;
+  summary: string | null;
   obstacle: string | null;
 };
 
@@ -152,25 +153,29 @@ export const taskService = {
 };
 
 function toTaskRequest(task: TaskDraft): TaskRequest {
+  if (task.taskTypeId === undefined) {
+    throw new Error("Pilih jenis task dari data yang tersedia.");
+  }
+
+  const isBreakTask = isBreakTaskType(task.type);
   if (
-    task.projectId === undefined
-    || task.taskTypeId === undefined
-    || task.workStatusId === undefined
+    !isBreakTask
+    && (task.projectId === undefined || task.workStatusId === undefined)
   ) {
-    throw new Error("Pilih proyek, jenis task, dan status dari data yang tersedia.");
+    throw new Error("Pilih proyek dan status dari data yang tersedia.");
   }
 
   return {
-    projectId: task.projectId,
+    projectId: isBreakTask ? null : task.projectId ?? null,
     taskTypeId: task.taskTypeId,
-    workStatusId: task.workStatusId,
-    ticket: task.ticket || null,
+    workStatusId: isBreakTask ? null : task.workStatusId ?? null,
+    ticket: isBreakTask ? null : task.ticket || null,
     startTime: task.startTime,
     // Backend menyimpan menit absolut sehingga task dini hari (00.00 - 08.00)
     // tetap dihitung pada tanggal Daily Log-nya.
     startMinute: resolveStartMinute(task),
     durationMinutes: task.durationMinutes,
-    summary: task.summary,
-    obstacle: task.obstacle?.trim() || null,
+    summary: isBreakTask ? null : task.summary,
+    obstacle: isBreakTask ? null : task.obstacle?.trim() || null,
   };
 }

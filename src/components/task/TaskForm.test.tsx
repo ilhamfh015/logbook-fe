@@ -72,6 +72,44 @@ describe("TaskForm", () => {
     }));
   });
 
+  it("hanya menampilkan jam mulai, durasi, dan jenis task saat Istirahat dipilih", async () => {
+    const onSave = vi.fn(async () => undefined);
+    const { user } = renderTaskForm(onSave, {
+      taskTypes: [
+        { id: 2, name: "Development" },
+        { id: 7, name: "Istirahat" },
+      ],
+    });
+
+    await user.click(screen.getByRole("button", { name: "Istirahat" }));
+
+    expect(screen.getByLabelText(/Mulai/)).toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /Jenis task/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Alpha" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /Tiket/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /Ringkasan dan hasil/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /Kendala/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /Status/ })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Mulai/), { target: { value: "10:30" } });
+    await user.selectOptions(screen.getByRole("combobox"), "30");
+    await user.click(screen.getByRole("button", { name: "Simpan task" }));
+
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      projectId: undefined,
+      workStatusId: undefined,
+      taskTypeId: 7,
+      startTime: "10:30",
+      startMinute: 10 * 60 + 30,
+      durationMinutes: 30,
+      type: "Istirahat",
+      ticket: "",
+      summary: "",
+      obstacle: "",
+    }));
+  });
+
   it("shows a ticket-format error while the value is invalid", async () => {
     const { user, onSave } = renderTaskForm();
 
@@ -106,6 +144,63 @@ describe("TaskForm", () => {
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ startTime: "18:00", durationMinutes: 60 }),
     );
+  });
+
+  it("mempertahankan hari tambahan saat mengedit task yang mulai setelah tengah malam", async () => {
+    const onSave = vi.fn(async () => undefined);
+    const { user } = renderTaskForm(onSave, {
+      initialTask: {
+        id: "9",
+        projectId: 1,
+        taskTypeId: 2,
+        workStatusId: 3,
+        project: "Alpha",
+        projectColor: "blue",
+        ticket: "ABC-142",
+        startTime: "01:00",
+        startMinute: 25 * 60,
+        durationMinutes: 60,
+        type: "Development",
+        summary: "Pekerjaan dini hari.",
+        workStatus: "BERJALAN",
+      },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Alpha" }));
+    await user.click(screen.getByRole("button", { name: "Development" }));
+    await user.selectOptions(screen.getByRole("combobox"), "30");
+    fireEvent.change(screen.getByLabelText(/Mulai/), { target: { value: "02:00" } });
+    await user.type(screen.getByRole("textbox", { name: /Ringkasan dan hasil/ }), "Pekerjaan dini hari.");
+    await user.click(screen.getByRole("button", { name: "Simpan task" }));
+
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      startTime: "02:00",
+      startMinute: 26 * 60,
+    }));
+  });
+
+  it("mempertahankan hari tambahan saat membuat task dari slot setelah tengah malam", async () => {
+    const onSave = vi.fn(async () => undefined);
+    const { user } = renderTaskForm(onSave, {
+      initialStartTime: "00:30",
+      initialStartMinute: 24 * 60 + 30,
+      workStart: "20:00",
+      workEnd: "03:00",
+    });
+
+    expect(screen.getByLabelText(/Mulai/)).toHaveValue("00:30");
+
+    await user.click(screen.getByRole("button", { name: "Alpha" }));
+    await user.click(screen.getByRole("button", { name: "Development" }));
+    await user.selectOptions(screen.getByRole("combobox"), "30");
+    await user.type(screen.getByRole("textbox", { name: /Ringkasan dan hasil/ }), "Pekerjaan shift malam.");
+    await user.click(screen.getByRole("button", { name: "Simpan task" }));
+
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      startTime: "00:30",
+      startMinute: 24 * 60 + 30,
+      durationMinutes: 30,
+    }));
   });
 
   it("fills project, ticket, and type from a continue suggestion", async () => {

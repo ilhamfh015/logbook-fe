@@ -29,14 +29,14 @@ export type TaskDraft = {
 // Respons task dari backend
 export type DailyLogTaskApi = {
   id: number;
-  projectId: number;
+  projectId: number | null;
   taskTypeId: number;
-  workStatusId: number;
+  workStatusId: number | null;
   ticket: string | null;
   startTime: string;
   startMinute: number;
   durationMinutes: number;
-  summary: string;
+  summary: string | null;
   obstacle: string | null;
 };
 
