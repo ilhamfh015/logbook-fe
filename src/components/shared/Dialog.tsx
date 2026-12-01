@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { FocusTrap } from "@/components/shared/FocusTrap";
+
 
 type DialogProps = {
   open: boolean;
@@ -75,6 +77,7 @@ export function Dialog({
         aria-labelledby={titleId}
         className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
       >
+      <FocusTrap active={open}>
         <h2 id={titleId} className="text-lg font-bold text-ink">{title}</h2>
         <div className="mt-2 text-sm leading-6 text-slate-600">{children}</div>
         <div className="mt-5 flex justify-end gap-2">
@@ -102,6 +105,7 @@ export function Dialog({
             {confirmLabel}
           </button>
         </div>
+      </FocusTrap>  
       </div>
     </div>
   );
