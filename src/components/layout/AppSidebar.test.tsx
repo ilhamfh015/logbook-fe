@@ -18,6 +18,15 @@ function expectDesktopGroups(groups: string[]) {
   return within(sidebar);
 }
 
+function getMobileNavigation() {
+  const navigation = screen
+    .getAllByRole("navigation", { name: "Navigasi utama" })
+    .find((element) => element.classList.contains("md:hidden"));
+
+  expect(navigation).toBeDefined();
+  return navigation!;
+}
+
 describe("AppSidebar menu Tim", () => {
   beforeEach(() => {
     mockUseAuth.mockReset();
@@ -129,5 +138,71 @@ describe("AppSidebar menu Tim", () => {
 
     expect(atasanTim).toHaveAttribute("aria-current", "page");
     expect(adminTim).not.toHaveAttribute("aria-current", "page");
+  });
+});
+
+describe("AppSidebar navigasi mobile", () => {
+  beforeEach(() => {
+    mockUseAuth.mockReset();
+  });
+
+  it.each([
+    ["TALENT", ["TALENT"], "grid-cols-5", ["/", "/jejak", "/ringkasan", "/contoh", "/pengaturan"]],
+    [
+      "ATASAN",
+      ["ATASAN"],
+      "grid-cols-7",
+      ["/", "/jejak", "/ringkasan", "/contoh", "/pengaturan", "/atasan/tim", "/atasan/proyek"],
+    ],
+    [
+      "ADMIN",
+      ["ADMIN"],
+      "grid-cols-9",
+      ["/", "/jejak", "/ringkasan", "/contoh", "/pengaturan", "/admin/tim", "/admin/proyek", "/admin/libur-cuti", "/admin/pengguna"],
+    ],
+    [
+      "ATASAN+ADMIN",
+      ["ATASAN", "ADMIN"],
+      "grid-cols-11",
+      ["/", "/jejak", "/ringkasan", "/contoh", "/pengaturan", "/atasan/tim", "/atasan/proyek", "/admin/tim", "/admin/proyek", "/admin/libur-cuti", "/admin/pengguna"],
+    ],
+    ["roles kosong", [], "grid-cols-5", ["/", "/jejak", "/ringkasan", "/contoh", "/pengaturan"]],
+  ] as const)("menampilkan menu %s dengan kolom dan item yang sesuai", (_role, roles, gridClass, hrefs) => {
+    mockUseAuth.mockReturnValue({ user: { roles: [...roles] } });
+
+    render(<AppSidebar activeItem="ringkasan" />);
+
+    const navigation = getMobileNavigation();
+    const mobile = within(navigation);
+    expect(navigation).toHaveClass(gridClass);
+    expect(Array.from(mobile.getAllByRole("link")).map((link) => link.getAttribute("href")))
+      .toEqual(hrefs);
+    expect(mobile.getByRole("link", { name: "Ringkasan" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(mobile.getByRole("link", { name: "Jejak" })).not.toHaveAttribute("aria-current");
+  });
+
+  it.each([
+    ["ATASAN", ["ATASAN"], "grid-cols-5"],
+    ["ATASAN+ADMIN", ["ATASAN", "ADMIN"], "grid-cols-9"],
+  ] as const)("membentangkan tautan Tim aktif untuk %s", (_role, roles, gridClass) => {
+    mockUseAuth.mockReturnValue({ user: { roles: [...roles] } });
+
+    render(<AppSidebar activeItem="tim" />);
+
+    const navigation = getMobileNavigation();
+    const mobile = within(navigation);
+    const teamLinks = mobile.getAllByRole("link", { name: /^Tim$/ });
+    const atasanTeamLink = teamLinks.find((link) => link.getAttribute("href") === "/atasan/tim");
+
+    expect(navigation).toHaveClass(gridClass);
+    expect(atasanTeamLink).toHaveClass("col-span-5");
+    expect(atasanTeamLink).toHaveAttribute("aria-current", "page");
+    if (teamLinks.length > 1) {
+      const adminTeamLink = teamLinks.find((link) => link.getAttribute("href") === "/admin/tim");
+      expect(adminTeamLink).not.toHaveAttribute("aria-current");
+    }
   });
 });
