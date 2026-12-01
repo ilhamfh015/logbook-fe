@@ -352,7 +352,7 @@ export function TaskForm({
     const externalHasError = visibleExternalItems.some((item) => item.field === field);
     if (!message && !externalHasError) return null;
     return (
-      <p id={fieldErrorIds[field]} className="mt-1 text-xs font-medium text-red-600" role="status">
+      <p id={fieldErrorIds[field]} className="mt-1 text-xs font-medium text-gray-700" role="status">
         {showSummary ? (
           <>
             Perlu diperbaiki.<span className="sr-only">{message}</span>
@@ -401,7 +401,7 @@ export function TaskForm({
       {loading ? <p className="text-sm text-slate-500" role="status">Memuat pilihan task...</p> : null}
 
       {!isBreakTask ? (
-        <fieldset id={fieldElementIds.project} tabIndex={-1} disabled={loading || blocked || saving} aria-invalid={hasError("project")} aria-describedby={hasError("project") ? fieldErrorIds.project : undefined} className={`disabled:opacity-70 ${hasError("project") ? "rounded-lg border border-red-500 p-3" : ""}`}>
+        <fieldset id={fieldElementIds.project} tabIndex={-1} disabled={loading || blocked || saving} aria-invalid={hasError("project")} aria-describedby={hasError("project") ? fieldErrorIds.project : undefined} className={`disabled:opacity-70 ${hasError("project") ? "rounded-lg border border-gray-500 p-3" : ""}`}>
           <legend className="mb-2 text-sm font-semibold text-ink">Proyek <span className="text-brand">*</span></legend>
           <div className="flex flex-wrap gap-2">
             {projects.map((item) => (
@@ -423,18 +423,18 @@ export function TaskForm({
         {!isBreakTask ? (
           <label className="col-span-2 sm:col-span-1">
             <span className="mb-2 block text-sm font-semibold">Tiket <span className="font-normal text-slate-400">(opsional)</span></span>
-            <input id={fieldElementIds.ticket} name="ticket" className={`field-control ${hasError("ticket") ? "border-red-500 focus:border-red-600 focus:ring-red-100" : ""}`} placeholder="ABC-153" value={ticket} aria-invalid={hasError("ticket")} aria-describedby={hasError("ticket") ? fieldErrorIds.ticket : undefined} onChange={(event) => { setTicket(event.currentTarget.value); notifyFieldChange("ticket"); }} />
+            <input id={fieldElementIds.ticket} name="ticket" className={`field-control ${hasError("ticket") ? "border-gray-500 focus:border-gray-600 focus:ring-gray-100" : ""}`} placeholder="ABC-153" value={ticket} aria-invalid={hasError("ticket")} aria-describedby={hasError("ticket") ? fieldErrorIds.ticket : undefined} onChange={(event) => { setTicket(event.currentTarget.value); notifyFieldChange("ticket"); }} />
             {showError("ticket")}
           </label>
         ) : null}
         <label>
           <span className="mb-2 block text-sm font-semibold">Mulai <span className="text-brand">*</span></span>
-          <input id={fieldElementIds.startTime} name="startTime" className={`field-control ${hasError("startTime") ? "border-red-500 focus:border-red-600 focus:ring-red-100" : ""}`} type="time" value={startTime} required aria-invalid={hasError("startTime")} aria-describedby={hasError("startTime") ? fieldErrorIds.startTime : undefined} onChange={(event) => { setStartTime(event.currentTarget.value); notifyFieldChange("startTime"); }} />
+          <input id={fieldElementIds.startTime} name="startTime" className={`field-control ${hasError("startTime") ? "border-gray-500 focus:border-gray-600 focus:ring-gray-100" : ""}`} type="time" value={startTime} required aria-invalid={hasError("startTime")} aria-describedby={hasError("startTime") ? fieldErrorIds.startTime : undefined} onChange={(event) => { setStartTime(event.currentTarget.value); notifyFieldChange("startTime"); }} />
           {showError("startTime")}
         </label>
         <label>
           <span className="mb-2 block text-sm font-semibold">Durasi <span className="text-brand">*</span></span>
-          <select id={fieldElementIds.duration} name="duration" className={`field-control ${hasError("duration") ? "border-red-500 focus:border-red-600 focus:ring-red-100" : ""}`} value={selectedDuration} onChange={(event) => { setDuration(event.target.value); notifyFieldChange("duration"); }} aria-invalid={hasError("duration")} aria-describedby={hasError("duration") ? fieldErrorIds.duration : undefined}>
+          <select id={fieldElementIds.duration} name="duration" className={`field-control ${hasError("duration") ? "border-gray-500 focus:border-gray-600 focus:ring-gray-100" : ""}`} value={selectedDuration} onChange={(event) => { setDuration(event.target.value); notifyFieldChange("duration"); }} aria-invalid={hasError("duration")} aria-describedby={hasError("duration") ? fieldErrorIds.duration : undefined}>
             <option value="">Pilih durasi</option>
             {(durations.length ? durations : defaultDurations).map((item) => <option key={item.minutes} value={item.minutes}>{item.label}</option>)}
             <option value="other">Lainnya</option>
@@ -455,7 +455,7 @@ export function TaskForm({
       {selectedDuration === "other" ? (
         <label className="block">
           <span className="mb-2 block text-sm font-semibold">Durasi (menit)</span>
-          <input id="task-duration-custom" className={`field-control max-w-40 ${hasError("duration") ? "border-red-500 focus:border-red-600 focus:ring-red-100" : ""}`} type="number" min="5" max="1440" step="5" value={customDuration} onChange={(event) => { setCustomDuration(event.target.value); notifyFieldChange("duration"); }} required aria-invalid={hasError("duration")} aria-describedby={hasError("duration") ? fieldErrorIds.duration : undefined} />
+          <input id="task-duration-custom" className={`field-control max-w-40 ${hasError("duration") ? "border-gray-500 focus:border-gray-600 focus:ring-gray-100" : ""}`} type="number" min="5" max="1440" step="5" value={customDuration} onChange={(event) => { setCustomDuration(event.target.value); notifyFieldChange("duration"); }} required aria-invalid={hasError("duration")} aria-describedby={hasError("duration") ? fieldErrorIds.duration : undefined} />
           {showError("duration")}
         </label>
       ) : null}
@@ -466,7 +466,7 @@ export function TaskForm({
         id={fieldElementIds.type}
         tabIndex={-1}
         aria-describedby={hasError("type") ? fieldErrorIds.type : undefined}
-        className={`disabled:opacity-70 ${hasError("type") ? "rounded-lg border border-red-500 p-3" : ""}`}
+        className={`disabled:opacity-70 ${hasError("type") ? "rounded-lg border border-gray-500 p-3" : ""}`}
       >
         <legend className="mb-2 text-sm font-semibold">Jenis task <span className="text-brand">*</span></legend>
         <div className="flex flex-wrap gap-2">
@@ -482,7 +482,7 @@ export function TaskForm({
           <div>
             <label htmlFor="task-summary" className="mb-2 block text-sm font-semibold">Ringkasan dan hasil <span className="text-brand">*</span></label>
             <div className="relative">
-              <textarea id={fieldElementIds.summary} name="summary" className={`field-control min-h-24 resize-y pb-7 ${hasError("summary") ? "border-red-500 focus:border-red-600 focus:ring-red-100" : ""}`} placeholder="Apa yang dikerjakan, hasilnya, buktinya." maxLength={500} value={summary} onChange={(event) => { setSummary(event.currentTarget.value); notifyFieldChange("summary"); }} required aria-invalid={hasError("summary")} aria-describedby={hasError("summary") ? fieldErrorIds.summary : undefined} />
+              <textarea id={fieldElementIds.summary} name="summary" className={`field-control min-h-24 resize-y pb-7 ${hasError("summary") ? "border-gray-500 focus:border-gray-600 focus:ring-gray-100" : ""}`} placeholder="Apa yang dikerjakan, hasilnya, buktinya." maxLength={500} value={summary} onChange={(event) => { setSummary(event.currentTarget.value); notifyFieldChange("summary"); }} required aria-invalid={hasError("summary")} aria-describedby={hasError("summary") ? fieldErrorIds.summary : undefined} />
               <span className="absolute bottom-2 right-3 text-xs text-slate-400">{summary.length}/500</span>
             </div>
             {showError("summary")}

@@ -47,10 +47,10 @@ describe("ErrorNotice", () => {
 
     expect(alert).toHaveAttribute("aria-live", "assertive");
     expect(alert).toHaveAttribute("tabindex", "-1");
-    expect(alert).toHaveClass("border-red-200", "bg-red-50", "text-red-700");
-    expect(container.querySelector("svg")).toHaveClass("text-red-700");
-    expect(screen.getByRole("heading")).toHaveClass("text-red-700");
-    expect(screen.getByRole("list")).toHaveClass("text-red-700");
+    expect(alert).toHaveClass("border-gray-200", "bg-gray-50", "text-gray-700");
+    expect(container.querySelector("svg")).toHaveClass("text-gray-700");
+    expect(screen.getByRole("heading")).toHaveClass("text-gray-700");
+    expect(screen.getByRole("list")).toHaveClass("text-gray-700");
   });
 
   it("shows only the first message in banner variant", () => {

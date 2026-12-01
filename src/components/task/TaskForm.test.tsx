@@ -362,7 +362,7 @@ describe("TaskForm", () => {
 
     await user.click(screen.getByRole("button", { name: "Simpan task" }));
 
-    expect(screen.getByRole("alert")).toHaveClass("border-red-200", "bg-red-50", "text-red-700");
+    expect(screen.getByRole("alert")).toHaveClass("border-gray-200", "bg-gray-50", "text-gray-700");
   });
 
   it("shows saving state on the save button and disables cancel", () => {
