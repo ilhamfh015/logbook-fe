@@ -429,10 +429,24 @@ export function ProjectManagementPage({
               isClearable
             />
           </Field>
-        </div>
 
-        {isNewProject ? (
-          <div className="grid gap-4 lg:grid-cols-2">
+          {isNewProject && isNewClient ? (
+            <Field label="Nama client baru" htmlFor="new-client-name">
+              <input
+                id="new-client-name"
+                className={fieldClass}
+                value={newClientName}
+                maxLength={120}
+                disabled={formDisabled}
+                onChange={(event) => setNewClientName(event.target.value)}
+                placeholder="Misalnya Bank XYZ"
+              />
+            </Field>
+          ) : isNewProject ? (
+            <div /> // Placeholder agar Proyek tetap di kanan
+          ) : null}
+
+          {isNewProject ? (
             <Field label="Nama proyek baru" htmlFor="new-project-name">
               <input
                 id="new-project-name"
@@ -444,37 +458,21 @@ export function ProjectManagementPage({
                 placeholder="Misalnya Mobile Banking"
               />
             </Field>
+          ) : null}
 
-            {isNewClient ? (
-              <Field label="Nama client baru" htmlFor="new-client-name">
-                <input
-                  id="new-client-name"
-                  className={fieldClass}
-                  value={newClientName}
-                  maxLength={120}
-                  disabled={formDisabled}
-                  onChange={(event) => setNewClientName(event.target.value)}
-                  placeholder="Misalnya Bank XYZ"
-                />
-              </Field>
-            ) : (
-              <div /> // Placeholder untuk menjaga grid agar rata
-            )}
-
-            {isNewClient ? (
-              <Field label="Warna proyek" htmlFor="project-color">
-                <input
-                  id="project-color"
-                  type="color"
-                  className="h-10 w-20 cursor-pointer rounded border border-slate-300 bg-white p-1 disabled:cursor-not-allowed disabled:opacity-60"
-                  value={color}
-                  disabled={formDisabled}
-                  onChange={(event) => setColor(event.target.value)}
-                />
-              </Field>
-            ) : null}
-          </div>
-        ) : null}
+          {isNewProject && isNewClient ? (
+            <Field label="Warna proyek" htmlFor="project-color">
+              <input
+                id="project-color"
+                type="color"
+                className="h-10 w-20 cursor-pointer rounded border border-slate-300 bg-white p-1 disabled:cursor-not-allowed disabled:opacity-60"
+                value={color}
+                disabled={formDisabled}
+                onChange={(event) => setColor(event.target.value)}
+              />
+            </Field>
+          ) : null}
+        </div>
 
         <Field label="Talent penerima" htmlFor="project-talents">
           <Select<TalentOption, true>
