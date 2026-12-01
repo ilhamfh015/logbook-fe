@@ -12,6 +12,7 @@ type DialogProps = {
   onCancel: () => void;
   tone?: "default" | "danger";
   disabled?: boolean;
+  confirmDisabled?: boolean;
 };
 
 export function Dialog({
@@ -24,6 +25,7 @@ export function Dialog({
   onCancel,
   tone = "default",
   disabled = false,
+  confirmDisabled = false,
 }: DialogProps) {
   const titleId = useId();
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -89,7 +91,7 @@ export function Dialog({
           <button
             ref={confirmRef}
             type="button"
-            disabled={disabled}
+            disabled={disabled || confirmDisabled}
             onClick={onConfirm}
             className={`rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
               tone === "danger"

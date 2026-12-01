@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TaskShowcase } from "@/components/preview/TaskShowcase";
@@ -23,6 +23,7 @@ vi.mock("@/services/taskService", () => ({
     checkSubmit: vi.fn(),
     submitDailyLog: vi.fn(),
     withdrawDailyLog: vi.fn(),
+    requestRevision: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
@@ -100,6 +101,12 @@ function setupDefaultMocks() {
     submittedAt: "2026-11-17T09:00:00+07:00",
     editable: false,
   });
+  mocked.requestRevision.mockResolvedValue({
+    ...draftDailyLog,
+    status: "PERBAIKAN_DIAJUKAN",
+    editable: false,
+    revisionReason: "Mohon perbaiki catatan task.",
+  });
   mockedSettings.getSettings.mockResolvedValue({
     workStart: "08:00",
     workEnd: "17:00",
@@ -107,6 +114,119 @@ function setupDefaultMocks() {
     activeDate: "2026-11-17",
   });
 }
+
+async function renderRevisionStatus(status: string) {
+  mocked.getDailyLog.mockResolvedValue({
+    ...draftDailyLog,
+    status,
+    editable: status === "DRAF",
+    revisionReason: null,
+  });
+  const user = userEvent.setup();
+  render(<TaskShowcase />);
+  const labels: Record<string, string> = {
+    DRAF: "Draf",
+    MENUNGGU: "Menunggu",
+    DISETUJUI: "Disetujui",
+    DITOLAK: "Ditolak",
+    PERBAIKAN_DIAJUKAN: "Perbaikan diajukan",
+  };
+  await screen.findByText(labels[status]);
+  return user;
+}
+
+describe("TaskShowcase pengajuan perbaikan", () => {
+  beforeEach(setupDefaultMocks);
+
+  it("menampilkan Ajukan perbaikan hanya untuk Daily Log disetujui milik talent", async () => {
+    await renderRevisionStatus("DISETUJUI");
+    expect(screen.getByRole("button", { name: "Ajukan perbaikan" })).toBeInTheDocument();
+  });
+
+  it.each(["DRAF", "DITOLAK", "MENUNGGU", "PERBAIKAN_DIAJUKAN"])(
+    "tidak menampilkan tombol ajukan pada status %s",
+    async (status) => {
+      await renderRevisionStatus(status);
+      expect(screen.queryByRole("button", { name: "Ajukan perbaikan" })).not.toBeInTheDocument();
+    },
+  );
+
+  it("memvalidasi alasan kosong/spasi dan menghitung hingga 1000 karakter", async () => {
+    const user = await renderRevisionStatus("DISETUJUI");
+    await user.click(screen.getByRole("button", { name: "Ajukan perbaikan" }));
+
+    const dialog = screen.getByRole("alertdialog");
+    const reason = within(dialog).getByRole("textbox", { name: "Alasan (wajib)" });
+    const submit = within(dialog).getByRole("button", { name: "Kirim pengajuan" });
+    expect(within(dialog).getByText("0/1000")).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+
+    await user.type(reason, "   ");
+    expect(within(dialog).getByText("3/1000")).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+
+    fireEvent.change(reason, { target: { value: "a".repeat(1000) } });
+    expect(within(dialog).getByText("1000/1000")).toBeInTheDocument();
+    expect(reason).toHaveAttribute("maxLength", "1000");
+    expect(submit).toBeEnabled();
+    expect(mocked.requestRevision).not.toHaveBeenCalled();
+  });
+
+  it("memperbarui status tanpa reload, menutup form, dan menampilkan alasan respons", async () => {
+    const user = await renderRevisionStatus("DISETUJUI");
+    await user.click(screen.getByRole("button", { name: "Ajukan perbaikan" }));
+    await user.type(screen.getByRole("textbox", { name: "Alasan (wajib)" }), "Mohon koreksi.");
+    await user.click(screen.getByRole("button", { name: "Kirim pengajuan" }));
+
+    expect(await screen.findByText("Pengajuan perbaikan berhasil dikirim.")).toBeInTheDocument();
+    expect(screen.getByText(/Perbaikan diajukan, menunggu keputusan atasan\./)).toBeInTheDocument();
+    expect(screen.getByText(/Alasan perbaikan: Mohon perbaiki catatan task\./)).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ajukan perbaikan" })).not.toBeInTheDocument();
+    expect(mocked.getDailyLog).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [400, "Alasan maksimal 1000 karakter", { reason: "Alasan wajib diisi" }],
+    [403, "Hanya pemilik Daily Log yang dapat mengajukan perbaikan", {}],
+    [404, "Daily Log tidak ditemukan", {}],
+    [409, "Status Daily Log sudah berubah. Muat ulang halaman.", {}],
+  ])("menampilkan galat HTTP %i tanpa menutup form atau menghapus isian", async (status, message, fields) => {
+    mocked.requestRevision.mockRejectedValueOnce(new ApiError(status, String(message), fields));
+    const user = await renderRevisionStatus("DISETUJUI");
+    await user.click(screen.getByRole("button", { name: "Ajukan perbaikan" }));
+    const reason = screen.getByRole("textbox", { name: "Alasan (wajib)" });
+    await user.type(reason, "Alasan yang tetap disimpan.");
+    await user.click(screen.getByRole("button", { name: "Kirim pengajuan" }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getAllByRole("alert").some((alert) =>
+      alert.textContent?.includes(String(message)),
+    )).toBe(true);
+    expect(reason).toHaveValue("Alasan yang tetap disimpan.");
+    expect(screen.getByRole("button", { name: "Ajukan perbaikan" })).toBeInTheDocument();
+  });
+
+  it("menonaktifkan tombol kirim selama request berlangsung", async () => {
+    let resolveRequest!: (value: DailyLog) => void;
+    mocked.requestRevision.mockReturnValueOnce(new Promise((resolve) => {
+      resolveRequest = resolve;
+    }));
+    const user = await renderRevisionStatus("DISETUJUI");
+    await user.click(screen.getByRole("button", { name: "Ajukan perbaikan" }));
+    await user.type(screen.getByRole("textbox", { name: "Alasan (wajib)" }), "Mohon koreksi.");
+    await user.click(screen.getByRole("button", { name: "Kirim pengajuan" }));
+
+    expect(screen.getByRole("button", { name: "Mengirim..." })).toBeDisabled();
+    await act(async () => resolveRequest({
+      ...draftDailyLog,
+      status: "PERBAIKAN_DIAJUKAN",
+      editable: false,
+      revisionReason: "Mohon koreksi.",
+    }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  });
+});
 
 describe("TaskShowcase submit hints", () => {
   beforeEach(setupDefaultMocks);

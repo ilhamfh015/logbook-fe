@@ -47,6 +47,7 @@ export function TaskShowcase() {
   const [dailyLogEditable, setDailyLogEditable] = useState(true);
   const [dailyLogDeadline, setDailyLogDeadline] = useState<string | null>(null);
   const [dailyLogRejectionReason, setDailyLogRejectionReason] = useState<string | null>(null);
+  const [dailyLogRevisionReason, setDailyLogRevisionReason] = useState<string | null>(null);
   const [dailyLogMissing, setDailyLogMissing] = useState(false);
   const [dailyLogLoading, setDailyLogLoading] = useState(true);
   const [dayInfo, setDayInfo] = useState<DayInfo | null>(null);
@@ -58,6 +59,12 @@ export function TaskShowcase() {
     hints: SubmitHintItem[];
   } | null>(null);
   const [withdrawingDailyLog, setWithdrawingDailyLog] = useState(false);
+  const [revisionDialogOpen, setRevisionDialogOpen] = useState(false);
+  const [revisionReasonInput, setRevisionReasonInput] = useState("");
+  const [revisionError, setRevisionError] = useState("");
+  const [revisionFieldError, setRevisionFieldError] = useState("");
+  const [requestingRevision, setRequestingRevision] = useState(false);
+  const revisionRequestInProgress = useRef(false);
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [masterData, setMasterData] = useState(initialMasterData);
   const [workStart, setWorkStart] = useState("08:00");
@@ -92,9 +99,14 @@ export function TaskShowcase() {
 
   const readOnly = dailyLogMissing
     ? isPastDate || isFutureDate || !dailyLogEditable
-    : !dailyLogEditable;
+    : dailyLogStatus === "DISETUJUI"
+      || dailyLogStatus === "PERBAIKAN_DIAJUKAN"
+      || !dailyLogEditable;
+  const canRequestRevision = dailyLogStatus === "DISETUJUI" && dailyLogId !== null;
   const canWithdraw = !isPastDate && !isFutureDate && dailyLogStatus === "MENUNGGU";
-  const lockMessage = isPastDate
+  const lockMessage = dailyLogStatus === "PERBAIKAN_DIAJUKAN"
+    ? "Perbaikan diajukan, menunggu keputusan atasan."
+    : isPastDate
     ? "Tanggal ini sudah lewat sehingga Daily Log terkunci dan tidak dapat diubah."
     : isFutureDate
       ? "Task hanya dapat diisi pada tanggal hari ini. Tanggal ini belum dapat diisi."
@@ -125,6 +137,7 @@ export function TaskShowcase() {
     setDailyLogEditable(true);
     setDailyLogDeadline(null);
     setDailyLogRejectionReason(null);
+    setDailyLogRevisionReason(null);
     setSavedTasks([]);
 
     const dateKey = formatDate(selectedDate);
@@ -154,6 +167,7 @@ export function TaskShowcase() {
       setDailyLogEditable(dailyLog.editable);
       setDailyLogDeadline(dailyLog.deadline);
       setDailyLogRejectionReason(dailyLog.rejectionReason);
+      setDailyLogRevisionReason(dailyLog.revisionReason ?? null);
       setSavedTasks(dailyLog.tasks.map((task) => toTaskDraft(task, projects, masterData)));
       return true;
     } catch (error) {
@@ -551,6 +565,57 @@ export function TaskShowcase() {
     }
   };
 
+  const requestRevision = async () => {
+    if (
+      revisionRequestInProgress.current
+      || dailyLogId === null
+      || !revisionReasonInput.trim()
+      || revisionReasonInput.length > 1000
+    ) return;
+
+    revisionRequestInProgress.current = true;
+    setRequestingRevision(true);
+    setRevisionError("");
+    setRevisionFieldError("");
+    try {
+      const updated = await taskService.requestRevision(dailyLogId, revisionReasonInput.trim());
+      setDailyLogStatus(updated.status);
+      setDailyLogSubmittedAt(updated.submittedAt);
+      setDailyLogEditable(updated.editable);
+      setDailyLogDeadline(updated.deadline);
+      setDailyLogRejectionReason(updated.rejectionReason);
+      setDailyLogRevisionReason(updated.revisionReason ?? null);
+      setSavedTasks(updated.tasks.map((task) => toTaskDraft(task, projects, masterData)));
+      setRevisionDialogOpen(false);
+      setRevisionReasonInput("");
+      setNotice("Pengajuan perbaikan berhasil dikirim.");
+      setNoticeIsError(false);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 400) {
+        setRevisionError(error.message || "Alasan wajib diisi.");
+        setRevisionFieldError(error.fieldErrors.reason ?? "");
+      } else if (error instanceof ApiError && error.status === 403) {
+        setRevisionError("Hanya pemilik Daily Log yang dapat mengajukan perbaikan.");
+      } else if (error instanceof ApiError && error.status === 404) {
+        setRevisionError("Daily Log tidak ditemukan.");
+      } else if (error instanceof ApiError && error.status === 409) {
+        setRevisionError("Status Daily Log sudah berubah. Muat ulang halaman.");
+      } else {
+        setRevisionError(getErrorMessage(error));
+      }
+    } finally {
+      revisionRequestInProgress.current = false;
+      setRequestingRevision(false);
+    }
+  };
+
+  const openRevisionRequest = () => {
+    setRevisionReasonInput("");
+    setRevisionError("");
+    setRevisionFieldError("");
+    setRevisionDialogOpen(true);
+  };
+
   const withdrawDailyLog = () => {
     if (!canWithdraw || dailyLogId === null || withdrawingDailyLog) {
       return;
@@ -597,6 +662,9 @@ export function TaskShowcase() {
         lockMessage={lockMessage}
         deadlineLabel={deadlineLabel}
         rejectionReason={dailyLogRejectionReason}
+        revisionReason={dailyLogRevisionReason}
+        canRequestRevision={canRequestRevision}
+        onRequestRevision={openRevisionRequest}
         canWithdraw={canWithdraw}
         canSubmit={savedTasks.length > 0}
         submitting={submittingDailyLog || checkingHints}
@@ -673,6 +741,39 @@ export function TaskShowcase() {
         onFix={() => setHintDialog(null)}
         onSendAnyway={sendDespiteHints}
       />
+      <Dialog
+        open={revisionDialogOpen}
+        title="Ajukan perbaikan"
+        confirmLabel={requestingRevision ? "Mengirim..." : "Kirim pengajuan"}
+        cancelLabel="Batal"
+        onConfirm={() => void requestRevision()}
+        onCancel={() => setRevisionDialogOpen(false)}
+        disabled={requestingRevision}
+        confirmDisabled={!revisionReasonInput.trim() || revisionReasonInput.length > 1000}
+      >
+        <label htmlFor="revision-reason" className="text-sm font-semibold text-slate-800">
+          Alasan (wajib)
+        </label>
+        <textarea
+          id="revision-reason"
+          value={revisionReasonInput}
+          onChange={(event) => {
+            setRevisionReasonInput(event.target.value);
+            setRevisionError("");
+            setRevisionFieldError("");
+          }}
+          maxLength={1000}
+          rows={4}
+          required
+          aria-invalid={Boolean(revisionError || revisionFieldError)}
+          className="mt-2 w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm leading-5 text-slate-800 focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
+        />
+        <p className="mt-1 text-right text-xs text-slate-500">
+          {revisionReasonInput.length}/1000
+        </p>
+        {revisionError ? <p role="alert" className="mt-2 text-sm text-red-700">{revisionError}</p> : null}
+        {revisionFieldError ? <p role="alert" className="mt-1 text-sm text-red-700">{revisionFieldError}</p> : null}
+      </Dialog>
     </div>
   );
 }

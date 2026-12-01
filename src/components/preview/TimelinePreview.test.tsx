@@ -40,12 +40,18 @@ function renderTimeline({
   onAddTask = vi.fn(),
   workStartMinute,
   workEndMinute,
+  status = "DRAF",
+  variant = "talent",
+  canRequestRevision = false,
 }: {
   date?: Date;
   savedTasks?: TaskDraft[];
   onAddTask?: (startMinute?: number) => void;
   workStartMinute?: number;
   workEndMinute?: number;
+  status?: string;
+  variant?: "talent" | "review";
+  canRequestRevision?: boolean;
 } = {}) {
   render(
     <TimelinePreview
@@ -57,7 +63,7 @@ function renderTimeline({
       onDeleteTask={vi.fn()}
       loading={false}
       emptyMessage=""
-      status="DRAF"
+      status={status}
       day={null}
       submittedAt={null}
       readOnly={false}
@@ -68,8 +74,11 @@ function renderTimeline({
       canSubmit={false}
       submitting={false}
       onSubmit={vi.fn()}
+      canRequestRevision={canRequestRevision}
+      onRequestRevision={vi.fn()}
       withdrawing={false}
       onWithdraw={vi.fn()}
+      variant={variant}
       workStartMinute={workStartMinute}
       workEndMinute={workEndMinute}
     />,
@@ -77,6 +86,12 @@ function renderTimeline({
 }
 
 describe("TimelinePreview", () => {
+  it("tidak menampilkan ajukan perbaikan pada mode baca-saja review", () => {
+    renderTimeline({ status: "DISETUJUI", variant: "review", canRequestRevision: true });
+
+    expect(screen.queryByRole("button", { name: "Ajukan perbaikan" })).not.toBeInTheDocument();
+  });
+
   it("adds timeline rows for tasks after the regular workday", () => {
     renderTimeline({
       savedTasks: [
