@@ -227,6 +227,15 @@ describe("reviewService", () => {
     });
   });
 
+  it.each([403, 500])("meneruskan galat API utama %i tanpa memakai data review cadangan", async (status) => {
+    const error = new ApiError(status, `Pesan BE ${status}`);
+    mockedApiFetch.mockRejectedValue(error);
+
+    await expect(getTalentDailyLog(10, "2026-11-24")).rejects.toBe(error);
+    expect(mockedGetAdminDailyLogs).not.toHaveBeenCalled();
+    expect(mockedGetTeam).not.toHaveBeenCalled();
+  });
+
   it("mengirim aksi approve dan memetakan respons terbaru", async () => {
     mockedDecideDailyLog.mockResolvedValue(decisionResponse("DISETUJUI"));
 
