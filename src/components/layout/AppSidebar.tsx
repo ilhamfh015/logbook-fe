@@ -38,6 +38,7 @@ export function AppSidebar({ activeItem = "logbook" }: AppSidebarProps) {
   const isTeamActive = activeItem === "tim" || activeItem === "review";
   const canAccessTeam = canAccessTeamPage(user?.roles);
   const isAdmin = user?.roles.includes("ADMIN") ?? false;
+  const isAdminTeamActive = activeItem === "admin-tim" || (activeItem === "review" && isAdmin && !canAccessTeam);
   // Halaman Tim: satu tautan Tim selebar 5 kolom. Halaman lain: 5 item dasar
   // (Daily Log, Jejak, Ringkasan, Panduan, Pengaturan) + Tim bila berhak.
   // Admin menambah 4 item (Tim, Proyek, Libur & Cuti, Pengguna).
@@ -165,9 +166,9 @@ export function AppSidebar({ activeItem = "logbook" }: AppSidebarProps) {
                 <p className="px-3 pb-2 text-xs font-semibold text-slate-400">ADMIN</p>
                 <Link
                   href="/admin/tim"
-                  aria-current={activeItem === "admin-tim" ? "page" : undefined}
+                  aria-current={isAdminTeamActive ? "page" : undefined}
                   className={`flex items-center gap-3 rounded-xl px-3 py-3 ${
-                    activeItem === "admin-tim"
+                    isAdminTeamActive
                       ? "bg-blue-100 font-semibold text-brand"
                       : "text-slate-600 hover:bg-slate-50"
                   }`}
@@ -309,9 +310,9 @@ export function AppSidebar({ activeItem = "logbook" }: AppSidebarProps) {
           <>
             <Link
               href="/admin/tim"
-              aria-current={activeItem === "admin-tim" ? "page" : undefined}
+              aria-current={isAdminTeamActive ? "page" : undefined}
               className={`flex flex-col items-center gap-1 rounded-xl px-1 py-2 ${
-                activeItem === "admin-tim" ? "bg-blue-50 text-brand" : "text-slate-600"
+                isAdminTeamActive ? "bg-blue-50 text-brand" : "text-slate-600"
               }`}
             >
               <Users size={18} />

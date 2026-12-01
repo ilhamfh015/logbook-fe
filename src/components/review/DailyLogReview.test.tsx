@@ -9,9 +9,9 @@ vi.mock("@/services/reviewService", () => ({
   getTalentDailyLog: vi.fn(),
 }));
 
-vi.mock("@/components/auth/AuthProvider", () => ({
-  useAuth: () => ({ user: { admin: false } }),
-}));
+const { mockUseAuth } = vi.hoisted(() => ({ mockUseAuth: vi.fn() }));
+
+vi.mock("@/components/auth/AuthProvider", () => ({ useAuth: mockUseAuth }));
 
 vi.mock("@/components/preview/TimelinePreview", () => ({
   TimelinePreview: () => null,
@@ -52,9 +52,10 @@ describe("DailyLogReview", () => {
   beforeEach(() => {
     vi.mocked(getTalentDailyLog).mockReset();
     vi.mocked(getTalentDailyLog).mockResolvedValue(reviewLog);
+    mockUseAuth.mockReturnValue({ user: { admin: false, roles: ["ATASAN"] } });
   });
 
-  it("mengembalikan pengguna ke halaman Tim atasan", async () => {
+  it("memakai href default sesuai peran yang dapat mengakses Tim Atasan", async () => {
     render(<DailyLogReview userId="2" dateIso="2026-11-17" />);
 
     expect(await screen.findByRole("link", { name: "‹ Kembali ke Tim" })).toHaveAttribute(
@@ -86,8 +87,50 @@ describe("DailyLogReview", () => {
     render(<DailyLogReview userId="2" dateIso="2026-11-17" />);
 
     expect(await screen.findByText("Belum ada Daily Log untuk tanggal ini.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "‹ Kembali ke Tim" })).toHaveAttribute(
+      "href",
+      "/atasan/tim",
+    );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Coba lagi" })).not.toBeInTheDocument();
+  });
+
+  it("menampilkan tautan kembali saat masih memuat", () => {
+    vi.mocked(getTalentDailyLog).mockReturnValue(new Promise(() => undefined));
+
+    render(<DailyLogReview userId="2" dateIso="2026-11-17" backHref="/admin/tim" />);
+
+    expect(screen.getByRole("link", { name: "‹ Kembali ke Tim" })).toHaveAttribute(
+      "href",
+      "/admin/tim",
+    );
+  });
+
+  it("menampilkan tautan kembali pada state galat", async () => {
+    vi.mocked(getTalentDailyLog).mockRejectedValue(new ApiError(500, "Gagal memuat."));
+
+    render(<DailyLogReview userId="2" dateIso="2026-11-17" backHref="/admin/tim" />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Gagal memuat.");
+    expect(screen.getByRole("link", { name: "‹ Kembali ke Tim" })).toHaveAttribute(
+      "href",
+      "/admin/tim",
+    );
+  });
+
+  it.each([
+    ["ATASAN", ["ATASAN"], "/atasan/tim"],
+    ["ADMIN saja", ["ADMIN"], "/admin/tim"],
+    ["ATASAN+ADMIN", ["ATASAN", "ADMIN"], "/atasan/tim"],
+  ] as const)("memilih href yang sesuai untuk %s", async (_label, roles, href) => {
+    mockUseAuth.mockReturnValue({ user: { admin: roles.some((role) => role === "ADMIN"), roles } });
+
+    render(<DailyLogReview userId="2" dateIso="2026-11-17" />);
+
+    expect(await screen.findByRole("link", { name: "‹ Kembali ke Tim" })).toHaveAttribute(
+      "href",
+      href,
+    );
   });
 
   it("memperbarui status layar dari hasil keputusan", async () => {
