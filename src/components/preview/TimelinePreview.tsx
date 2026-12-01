@@ -60,6 +60,9 @@ type TimelinePreviewProps = {
   canSubmit: boolean;
   submitting: boolean;
   onSubmit: () => void;
+  canRequestRevision?: boolean;
+  onRequestRevision?: () => void;
+  revisionReason?: string | null;
   withdrawing: boolean;
   onWithdraw: () => void;
   variant?: "talent" | "review";
@@ -87,6 +90,9 @@ export function TimelinePreview({
   canSubmit,
   submitting,
   onSubmit,
+  canRequestRevision = false,
+  onRequestRevision,
+  revisionReason,
   withdrawing,
   onWithdraw,
   variant = "talent",
@@ -268,6 +274,15 @@ export function TimelinePreview({
                       : "Kirim Daily Log"}
                 </button>
               ) : null}
+              {variant === "talent" && status === "DISETUJUI" && canRequestRevision ? (
+                <button
+                  type="button"
+                  onClick={onRequestRevision}
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+                >
+                  Ajukan perbaikan
+                </button>
+              ) : null}
               <div className="flex items-center gap-1">
                 <span>Total</span>
                 <strong className="text-ink">
@@ -331,6 +346,9 @@ export function TimelinePreview({
         >
           <span>
             {lockMessage}
+            {status === "PERBAIKAN_DIAJUKAN" && revisionReason
+              ? ` Alasan perbaikan: ${revisionReason}`
+              : null}
             {status === "MENUNGGU" && submittedLabel
               ? ` Dikirim pada ${submittedLabel}.`
               : null}

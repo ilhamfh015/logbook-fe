@@ -78,6 +78,7 @@ export type DailyLog = {
   status: string;
   submittedAt: string | null;
   rejectionReason: string | null;
+  revisionReason?: string | null;
   decidedByUserId: number | null;
   decidedAt: string | null;
   autoSubmitted: boolean;
@@ -134,6 +135,12 @@ export const taskService = {
   withdrawDailyLog: (dailyLogId: number) =>
     apiFetch<DailyLog>(`/api/daily-logs/${dailyLogId}/withdraw`, {
       method: "POST",
+    }),
+
+  requestRevision: (dailyLogId: number, reason: string) =>
+    apiFetch<DailyLog>(`/api/daily-logs/${dailyLogId}/revision-request`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
     }),
 
   create: (dailyLogId: number, task: TaskDraft) =>

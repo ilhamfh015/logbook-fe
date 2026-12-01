@@ -59,6 +59,33 @@ describe("taskService.getCalendar", () => {
   });
 });
 
+describe("taskService.requestRevision", () => {
+  beforeEach(() => {
+    mockedFetch.mockReset();
+  });
+
+  it("mengirim POST dengan alasan ke endpoint pengajuan perbaikan", async () => {
+    mockedFetch.mockResolvedValue({ status: "PERBAIKAN_DIAJUKAN" });
+
+    await taskService.requestRevision(55, "Mohon koreksi catatan task.");
+
+    expect(mockedFetch).toHaveBeenCalledWith(
+      "/api/daily-logs/55/revision-request",
+      {
+        method: "POST",
+        body: JSON.stringify({ reason: "Mohon koreksi catatan task." }),
+      },
+    );
+  });
+
+  it("meneruskan galat HTTP kepada pemanggil", async () => {
+    const error = new Error("Status Daily Log sudah berubah.");
+    mockedFetch.mockRejectedValue(error);
+
+    await expect(taskService.requestRevision(55, "Mohon koreksi.")).rejects.toBe(error);
+  });
+});
+
 describe("taskService.create", () => {
   beforeEach(() => {
     mockedFetch.mockReset();
