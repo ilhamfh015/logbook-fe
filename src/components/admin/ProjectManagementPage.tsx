@@ -123,7 +123,7 @@ export function ProjectManagementPage({
   const fetchData = useCallback(async () => {
     return Promise.all([
       projectManagementService.getClients(),
-      projectManagementService.getProjects(audience),
+      projectManagementService.getProjects(),
       projectManagementService.getTalents(audience),
     ]);
   }, [audience]);
