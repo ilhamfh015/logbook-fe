@@ -91,6 +91,23 @@ describe("AppSidebar menu Tim", () => {
     );
   });
 
+  it("menampilkan tautan Proyek untuk atasan dan admin", () => {
+    mockUseAuth.mockReturnValue({ user: { roles: ["ATASAN", "ADMIN"] } });
+
+    render(<AppSidebar activeItem="review" />);
+
+    const sidebar = expectDesktopGroups([
+      "LOG BOOK SAYA",
+      "Lainnya",
+      "ATASAN",
+      "ADMIN",
+    ]);
+    const projectLinks = sidebar.getAllByRole("link", { name: "Proyek" });
+    expect(projectLinks.map((link) => link.getAttribute("href"))).toEqual(
+      expect.arrayContaining(["/atasan/proyek", "/admin/proyek"]),
+    );
+  });
+
   it("mengurutkan grup ATASAN sebelum ADMIN untuk pengguna dengan kedua peran", () => {
     mockUseAuth.mockReturnValue({ user: { roles: ["ATASAN", "ADMIN"] } });
 
