@@ -19,7 +19,7 @@ describe("projectManagementService", () => {
     mockedApiFetch.mockResolvedValueOnce([]);
 
     await projectManagementService.getClients();
-    await projectManagementService.getProjects();
+    await projectManagementService.getProjects("atasan");
     await projectManagementService.getTalents();
 
     expect(mockedApiFetch).toHaveBeenNthCalledWith(
@@ -28,11 +28,11 @@ describe("projectManagementService", () => {
     );
     expect(mockedApiFetch).toHaveBeenNthCalledWith(
       2,
-      "/api/project-management/projects",
+      "/api/project-management/projects?audience=atasan",
     );
     expect(mockedApiFetch).toHaveBeenNthCalledWith(
       3,
-      "/api/project-management/talents",
+      "/api/project-management/talents?audience=admin",
     );
   });
 
@@ -100,7 +100,7 @@ describe("projectManagementService", () => {
     await projectManagementService.unassignTalent(7, 3);
 
     expect(mockedApiFetch).toHaveBeenCalledWith(
-      "/api/project-management/projects/7/talents/3",
+      "/api/project-management/projects/7/talents/3?audience=admin",
       { method: "DELETE" },
     );
   });

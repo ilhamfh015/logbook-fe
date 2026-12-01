@@ -241,6 +241,7 @@ describe("ProjectManagementPage", () => {
     render(<ProjectManagementPage audience="atasan" />);
     await screen.findByText("Mobile Banking");
 
+    expect(projectManagementService.getProjects).toHaveBeenCalledWith("atasan");
     expect(
       screen.queryByRole("button", { name: "Hapus proyek Mobile Banking" }),
     ).not.toBeInTheDocument();
@@ -268,7 +269,11 @@ describe("ProjectManagementPage", () => {
     await user.click(screen.getByRole("button", { name: "Hapus penugasan" }));
 
     await waitFor(() => {
-      expect(projectManagementService.unassignTalent).toHaveBeenCalledWith(1, 3);
+      expect(projectManagementService.unassignTalent).toHaveBeenCalledWith(
+        1,
+        3,
+        "admin",
+      );
     });
     expect(
       screen.getByText(/Proyek "Mobile Banking" berhasil dihapus dari Rina Talent/),
