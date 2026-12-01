@@ -100,6 +100,21 @@ describe("AppSidebar menu Tim", () => {
     );
   });
 
+  it("mengaktifkan Tim Admin pada review untuk ADMIN tanpa peran ATASAN", () => {
+    mockUseAuth.mockReturnValue({ user: { roles: ["ADMIN"] } });
+
+    render(<AppSidebar activeItem="review" />);
+
+    const sidebar = expectDesktopGroups(["LOG BOOK SAYA", "Lainnya", "ADMIN"]);
+    const desktopAdminTeam = sidebar.getByRole("link", { name: "Tim" });
+    const mobileAdminTeam = within(getMobileNavigation()).getByRole("link", { name: "Tim" });
+
+    expect(desktopAdminTeam).toHaveAttribute("href", "/admin/tim");
+    expect(desktopAdminTeam).toHaveAttribute("aria-current", "page");
+    expect(mobileAdminTeam).toHaveAttribute("href", "/admin/tim");
+    expect(mobileAdminTeam).toHaveAttribute("aria-current", "page");
+  });
+
   it("menampilkan tautan Proyek untuk atasan dan admin", () => {
     mockUseAuth.mockReturnValue({ user: { roles: ["ATASAN", "ADMIN"] } });
 

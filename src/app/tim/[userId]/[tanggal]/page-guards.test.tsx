@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import ReviewPage from "@/app/tim/[userId]/[tanggal]/page";
+import { getTalentDailyLog } from "@/services/reviewService";
 
 const { authState, replace } = vi.hoisted(() => ({
   authState: {
@@ -20,15 +21,36 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/components/layout/AppHeader", () => ({ AppHeader: () => null }));
 vi.mock("@/components/layout/AppSidebar", () => ({ AppSidebar: () => null }));
-vi.mock("@/components/review/DailyLogReview", () => ({
-  DailyLogReview: ({ userId, dateIso }: { userId: string; dateIso: string }) => (
-    <div data-testid="daily-log-review">{userId}/{dateIso}</div>
-  ),
+vi.mock("@/services/reviewService", () => ({ getTalentDailyLog: vi.fn() }));
+vi.mock("@/components/preview/TimelinePreview", () => ({
+  TimelinePreview: () => null,
+  formatDuration: () => "0 menit",
 }));
+vi.mock("@/components/review/ReviewDecisionPanel", () => ({ ReviewDecisionPanel: () => null }));
+
+const reviewLog = {
+  id: 1,
+  userId: 42,
+  talentName: "Talent",
+  talentJenis: "PKL",
+  supervisorName: "Atasan",
+  supervisorEmail: "atasan@contoh.id",
+  logDate: "2026-11-17",
+  status: "Menunggu" as const,
+  submittedAt: null,
+  autoSubmitted: false,
+  rejectionReason: null,
+  revisionReason: null,
+  decidedByName: null,
+  decidedAt: null,
+  totalDurationMinutes: 0,
+  tasks: [],
+};
 
 describe("guard halaman /tim/[userId]/[tanggal]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getTalentDailyLog).mockResolvedValue(reviewLog);
     authState.user = null;
     authState.loading = true;
   });
@@ -48,7 +70,10 @@ describe("guard halaman /tim/[userId]/[tanggal]", () => {
     render(page);
 
     if (allowed) {
-      expect(await screen.findByTestId("daily-log-review")).toHaveTextContent("42/2026-11-17");
+      expect(await screen.findByRole("link", { name: "‹ Kembali ke Tim" })).toHaveAttribute(
+        "href",
+        roles.some((role) => role === "ATASAN") ? "/atasan/tim" : "/admin/tim",
+      );
       expect(replace).not.toHaveBeenCalled();
     } else {
       expect(screen.queryByTestId("daily-log-review")).not.toBeInTheDocument();

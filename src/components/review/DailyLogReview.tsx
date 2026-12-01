@@ -7,6 +7,7 @@ import { TimelinePreview, formatDuration } from "@/components/preview/TimelinePr
 import { ReviewDecisionPanel } from "@/components/review/ReviewDecisionPanel";
 import { ApiError } from "@/services/apiClient";
 import { getTalentDailyLog } from "@/services/reviewService";
+import { canAccessTeamPage } from "@/lib/rolePermissions";
 import type { ReviewDailyLog, ReviewStatus } from "@/types/review";
 
 type DailyLogReviewProps = {
@@ -28,10 +29,11 @@ const statusClassNames: Record<ReviewStatus, string> = {
 export function DailyLogReview({
   userId,
   dateIso,
-  backHref = "/atasan/tim",
+  backHref,
 }: DailyLogReviewProps) {
   const { user } = useAuth();
   const isAdmin = user?.admin === true;
+  const effectiveBackHref = backHref ?? (canAccessTeamPage(user?.roles) ? "/atasan/tim" : "/admin/tim");
   const [retryCount, setRetryCount] = useState(0);
   const [requestResult, setRequestResult] = useState<{
     key: string;
@@ -85,6 +87,7 @@ export function DailyLogReview({
   if (loading) {
     return (
       <div className="flex min-h-[calc(100vh-64px)] min-w-0 flex-1 items-start p-6 text-sm text-slate-600" role="status">
+        <BackLink href={effectiveBackHref} />
         Memuat Daily Log...
       </div>
     );
@@ -93,6 +96,7 @@ export function DailyLogReview({
   if (emptyMessage) {
     return (
       <div className="flex min-h-[calc(100vh-64px)] min-w-0 flex-1 items-start p-6 text-sm text-slate-600" role="status">
+        <BackLink href={effectiveBackHref} />
         {emptyMessage}
       </div>
     );
@@ -101,6 +105,7 @@ export function DailyLogReview({
   if (errorMessage || !log) {
     return (
       <div className="flex min-h-[calc(100vh-64px)] min-w-0 flex-1 flex-col items-start gap-4 p-6">
+        <BackLink href={effectiveBackHref} />
         <p className="text-sm text-slate-700" role="alert">
           {errorMessage || "Daily Log belum dapat dimuat."}
         </p>
@@ -143,9 +148,7 @@ export function DailyLogReview({
     <div className="flex min-h-[calc(100vh-64px)] min-w-0 flex-1 flex-col lg:flex-row">
       <main className="min-w-0 flex-1">
         <div className="px-4 pt-5 sm:px-5 lg:px-7">
-          <Link href={backHref} className="text-sm font-medium text-blue-700 underline underline-offset-2">
-            ‹ Kembali ke Tim
-          </Link>
+          <BackLink href={effectiveBackHref} />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold text-ink sm:text-2xl">
@@ -232,6 +235,14 @@ export function DailyLogReview({
         />
       </aside>
     </div>
+  );
+}
+
+function BackLink({ href }: { href: string }) {
+  return (
+    <Link href={href} className="text-sm font-medium text-blue-700 underline underline-offset-2">
+      ‹ Kembali ke Tim
+    </Link>
   );
 }
 
