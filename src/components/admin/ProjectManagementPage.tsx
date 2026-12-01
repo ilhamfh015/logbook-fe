@@ -1,14 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { FolderKanban, LoaderCircle, Plus, RefreshCw } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import Select from "react-select";
+import { FolderKanban, LoaderCircle, RefreshCw } from "lucide-react";
 import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { itemsFromApiError, type ErrorItem } from "@/lib/errorItems";
 import {
   projectManagementService,
+  type ManagedClient,
   type ManagedProject,
   type ManagedTalent,
 } from "@/services/projectManagementService";
+
+const NEW_CLIENT_VALUE = "__new_client__";
+const NEW_PROJECT_VALUE = "__new_project__";
+const DEFAULT_COLOR = "#1565C0";
 
 const fieldClass =
   "field-control min-h-10 disabled:cursor-not-allowed disabled:bg-slate-50";
@@ -19,46 +32,103 @@ type ProjectManagementPageProps = {
   audience?: "atasan" | "admin";
 };
 
+type ClientOption = {
+  value: string;
+  label: string;
+  color?: string;
+};
+
+type ProjectOption = {
+  value: string;
+  label: string;
+  projectId?: number;
+};
+
+type TalentOption = {
+  value: string;
+  label: string;
+};
+
 export function ProjectManagementPage({
   audience = "admin",
 }: ProjectManagementPageProps) {
   const isAdminAudience = audience === "admin";
+  const [clients, setClients] = useState<ManagedClient[]>([]);
   const [projects, setProjects] = useState<ManagedProject[]>([]);
   const [talents, setTalents] = useState<ManagedTalent[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadErrors, setLoadErrors] = useState<ErrorItem[]>([]);
   const [formErrors, setFormErrors] = useState<ErrorItem[]>([]);
   const [notice, setNotice] = useState("");
-  const [saving, setSaving] = useState<"create" | "assign" | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const [projectName, setProjectName] = useState("");
-  const [clientName, setClientName] = useState("");
-  const [color, setColor] = useState("#1565C0");
-  const [newTalentIds, setNewTalentIds] = useState<number[]>([]);
+  const [clientChoice, setClientChoice] = useState("");
+  const [projectChoice, setProjectChoice] = useState("");
+  const [newClientName, setNewClientName] = useState("");
+  const [newProjectName, setNewProjectName] = useState("");
+  const [color, setColor] = useState(DEFAULT_COLOR);
+  const [selectedTalentIds, setSelectedTalentIds] = useState<number[]>([]);
 
-  const [selectedProjectId, setSelectedProjectId] = useState("");
-  const [assignTalentIds, setAssignTalentIds] = useState<number[]>([]);
+  const clientOptions = useMemo<ClientOption[]>(
+    () => [
+      ...clients.map((client) => ({
+        value: `client:${client.clientId}`,
+        label: client.clientName,
+        color: client.color,
+      })),
+      { value: NEW_CLIENT_VALUE, label: "+ Buat client baru" },
+    ],
+    [clients],
+  );
+
+  const projectOptions = useMemo<ProjectOption[]>(
+    () => [
+      ...projects.map((project) => ({
+        value: `project:${project.projectId}`,
+        label: `${project.projectName} — ${project.clientName}`,
+        projectId: project.projectId,
+      })),
+      { value: NEW_PROJECT_VALUE, label: "+ Buat proyek baru" },
+    ],
+    [projects],
+  );
+
+  const talentOptions = useMemo<TalentOption[]>(
+    () =>
+      talents.map((talent) => ({
+        value: String(talent.userId),
+        label: `${talent.fullName} (${talent.email})`,
+      })),
+    [talents],
+  );
+
+  const isNewProject = projectChoice === NEW_PROJECT_VALUE;
+  const isNewClient = clientChoice === NEW_CLIENT_VALUE;
+  const selectedProject = projectOptions.find(
+    (option) => option.value === projectChoice,
+  );
+  const selectedClient = clients.find(
+    (client) => `client:${client.clientId}` === clientChoice,
+  );
+  const formDisabled = loading || saving;
 
   const fetchData = useCallback(async () => {
     return Promise.all([
+      projectManagementService.getClients(),
       projectManagementService.getProjects(),
       projectManagementService.getTalents(),
     ]);
   }, []);
 
   const applyData = useCallback(
-    (nextProjects: ManagedProject[], nextTalents: ManagedTalent[]) => {
+    (
+      nextClients: ManagedClient[],
+      nextProjects: ManagedProject[],
+      nextTalents: ManagedTalent[],
+    ) => {
+      setClients(nextClients);
       setProjects(nextProjects);
       setTalents(nextTalents);
-      setSelectedProjectId((current) => {
-        const currentId = Number(current);
-        if (nextProjects.some((project) => project.projectId === currentId)) {
-          return current;
-        }
-        return nextProjects.length > 0
-          ? String(nextProjects[0].projectId)
-          : "";
-      });
     },
     [],
   );
@@ -67,8 +137,8 @@ export function ProjectManagementPage({
     setLoading(true);
     setLoadErrors([]);
     try {
-      const [nextProjects, nextTalents] = await fetchData();
-      applyData(nextProjects, nextTalents);
+      const [nextClients, nextProjects, nextTalents] = await fetchData();
+      applyData(nextClients, nextProjects, nextTalents);
     } catch (error) {
       setLoadErrors(itemsFromApiError(error));
     } finally {
@@ -80,9 +150,9 @@ export function ProjectManagementPage({
     let active = true;
 
     void fetchData()
-      .then(([nextProjects, nextTalents]) => {
+      .then(([nextClients, nextProjects, nextTalents]) => {
         if (!active) return;
-        applyData(nextProjects, nextTalents);
+        applyData(nextClients, nextProjects, nextTalents);
         setLoadErrors([]);
       })
       .catch((error: unknown) => {
@@ -97,80 +167,116 @@ export function ProjectManagementPage({
     };
   }, [fetchData, applyData]);
 
-  const handleCreateProject = async (event: FormEvent<HTMLFormElement>) => {
+  const handleProjectChange = (option: ProjectOption | null) => {
+    const nextValue = option?.value ?? "";
+    setProjectChoice(nextValue);
+    setFormErrors([]);
+    setNotice("");
+
+    if (nextValue === NEW_PROJECT_VALUE) {
+      setClientChoice(
+        clients.length > 0 ? `client:${clients[0].clientId}` : "",
+      );
+      setColor(clients[0]?.color ?? DEFAULT_COLOR);
+      return;
+    }
+
+    const projectId = Number(nextValue.replace("project:", ""));
+    const project = projects.find((item) => item.projectId === projectId);
+    const client = clients.find((item) => item.clientName === project?.clientName);
+    setClientChoice(client ? `client:${client.clientId}` : "");
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setNotice("");
     setFormErrors([]);
 
     const validationErrors: ErrorItem[] = [];
-    if (!projectName.trim()) {
-      validationErrors.push({ id: "project-name", message: "Nama proyek wajib diisi.", source: "form" });
+    if (!projectChoice) {
+      validationErrors.push({
+        id: "project-choice",
+        message: "Pilih proyek existing atau buat proyek baru.",
+        source: "form",
+      });
     }
-    if (!clientName.trim()) {
-      validationErrors.push({ id: "client-name", message: "Nama client wajib diisi.", source: "form" });
+    if (!isNewProject && !selectedProject?.projectId) {
+      validationErrors.push({
+        id: "project-choice",
+        message: "Proyek tidak valid.",
+        source: "form",
+      });
     }
-    if (newTalentIds.length === 0) {
-      validationErrors.push({ id: "new-talents", message: "Pilih minimal satu talent.", source: "form" });
+    if (isNewProject) {
+      if (!clientChoice) {
+        validationErrors.push({
+          id: "client-choice",
+          message: "Pilih client existing atau buat client baru.",
+          source: "form",
+        });
+      }
+      if (isNewClient && !newClientName.trim()) {
+        validationErrors.push({
+          id: "new-client-name",
+          message: "Nama client baru wajib diisi.",
+          source: "form",
+        });
+      }
+      if (!newProjectName.trim()) {
+        validationErrors.push({
+          id: "new-project-name",
+          message: "Nama proyek baru wajib diisi.",
+          source: "form",
+        });
+      }
+    }
+    if (selectedTalentIds.length === 0) {
+      validationErrors.push({
+        id: "talent-ids",
+        message: "Pilih minimal satu talent.",
+        source: "form",
+      });
     }
     if (validationErrors.length > 0) {
       setFormErrors(validationErrors);
       return;
     }
 
-    setSaving("create");
+    setSaving(true);
     try {
-      const created = await projectManagementService.createProject({
-        name: projectName.trim(),
-        clientName: clientName.trim(),
-        color,
-        talentIds: newTalentIds,
-      });
-      setNotice(
-        `Proyek "${created.projectName}" berhasil dibuat dan ditugaskan ke ${created.talents.length} talent.`,
-      );
-      setProjectName("");
-      setClientName("");
-      setNewTalentIds([]);
-      setSelectedProjectId(String(created.projectId));
+      if (!isNewProject) {
+        const assigned = await projectManagementService.assignProject(
+          selectedProject!.projectId!,
+          selectedTalentIds,
+        );
+        setNotice(
+          `Proyek "${assigned.projectName}" berhasil ditugaskan ke ${assigned.talents.length} talent.`,
+        );
+      } else {
+        const created = await projectManagementService.createProject({
+          name: newProjectName.trim(),
+          clientName: isNewClient
+            ? newClientName.trim()
+            : selectedClient!.clientName,
+          color: isNewClient ? color : selectedClient!.color,
+          talentIds: selectedTalentIds,
+        });
+        setNotice(
+          `Proyek "${created.projectName}" berhasil dibuat dan ditugaskan ke ${created.talents.length} talent.`,
+        );
+      }
+
+      setProjectChoice("");
+      setClientChoice("");
+      setNewClientName("");
+      setNewProjectName("");
+      setColor(DEFAULT_COLOR);
+      setSelectedTalentIds([]);
       await loadData();
     } catch (error) {
       setFormErrors(itemsFromApiError(error));
     } finally {
-      setSaving(null);
-    }
-  };
-
-  const handleAssignProject = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setNotice("");
-    setFormErrors([]);
-
-    if (!selectedProjectId || assignTalentIds.length === 0) {
-      setFormErrors([
-        {
-          id: "assign-selection",
-          message: "Pilih proyek dan minimal satu talent.",
-          source: "form",
-        },
-      ]);
-      return;
-    }
-
-    setSaving("assign");
-    try {
-      const assigned = await projectManagementService.assignProject(
-        Number(selectedProjectId),
-        assignTalentIds,
-      );
-      setNotice(
-        `Proyek "${assigned.projectName}" berhasil ditugaskan ke ${assigned.talents.length} talent.`,
-      );
-      setAssignTalentIds([]);
-      await loadData();
-    } catch (error) {
-      setFormErrors(itemsFromApiError(error));
-    } finally {
-      setSaving(null);
+      setSaving(false);
     }
   };
 
@@ -186,8 +292,8 @@ export function ProjectManagementPage({
           </div>
           <p className="mt-1 text-sm text-slate-500">
             {isAdminAudience
-              ? "Buat proyek baru dan tugaskan ke seluruh talent."
-              : "Buat proyek baru dan tugaskan ke anggota tim binaan Anda."}
+              ? "Pilih proyek existing untuk menugaskan, atau buat proyek baru untuk talent."
+              : "Pilih proyek existing untuk menugaskan, atau buat proyek baru untuk tim binaan Anda."}
           </p>
         </div>
 
@@ -205,7 +311,7 @@ export function ProjectManagementPage({
       {loading ? (
         <p className="flex items-center gap-2 text-sm text-slate-500" role="status">
           <LoaderCircle size={18} className="animate-spin" />
-          Memuat data proyek dan talent...
+          Memuat data proyek, client, dan talent...
         </p>
       ) : null}
 
@@ -221,114 +327,133 @@ export function ProjectManagementPage({
         </p>
       ) : null}
 
-      <section className="grid gap-6 lg:grid-cols-2">
-        <form
-          onSubmit={(event) => void handleCreateProject(event)}
-          className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-        >
-          <div>
-            <h2 className="text-lg font-bold text-ink">Buat proyek baru</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Client baru akan dibuat otomatis dari nama yang diisi.
-            </p>
+      <form
+        onSubmit={(event) => void handleSubmit(event)}
+        className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+      >
+        <div>
+          <h2 className="text-lg font-bold text-ink">Tugaskan atau buat proyek</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Semua pilihan dapat dicari. Pilih &quot;Buat proyek baru&quot; untuk
+            membuat proyek dengan client existing atau client baru.
+          </p>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Field label="Client" htmlFor="project-client">
+            <Select<ClientOption>
+              inputId="project-client"
+              aria-label="Client"
+              options={clientOptions}
+              value={clientOptions.find((option) => option.value === clientChoice) ?? null}
+              onChange={(option) => {
+                setClientChoice(option?.value ?? "");
+                if (option?.color) setColor(option.color);
+                setFormErrors([]);
+              }}
+              placeholder="Cari client..."
+              noOptionsMessage={() => "Client tidak ditemukan"}
+              classNamePrefix="react-select"
+              className="text-sm"
+              isDisabled={formDisabled || !isNewProject}
+              isClearable
+            />
+          </Field>
+
+          <Field label="Proyek" htmlFor="project-choice">
+            <Select<ProjectOption>
+              inputId="project-choice"
+              aria-label="Proyek"
+              options={projectOptions}
+              value={selectedProject ?? null}
+              onChange={handleProjectChange}
+              placeholder="Cari proyek atau buat baru..."
+              noOptionsMessage={() => "Proyek tidak ditemukan"}
+              classNamePrefix="react-select"
+              className="text-sm"
+              isDisabled={formDisabled}
+              isClearable
+            />
+          </Field>
+        </div>
+
+        {isNewProject ? (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Field label="Nama proyek baru" htmlFor="new-project-name">
+              <input
+                id="new-project-name"
+                className={fieldClass}
+                value={newProjectName}
+                maxLength={120}
+                disabled={formDisabled}
+                onChange={(event) => setNewProjectName(event.target.value)}
+                placeholder="Misalnya Mobile Banking"
+              />
+            </Field>
+
+            {isNewClient ? (
+              <>
+                <Field label="Nama client baru" htmlFor="new-client-name">
+                  <input
+                    id="new-client-name"
+                    className={fieldClass}
+                    value={newClientName}
+                    maxLength={120}
+                    disabled={formDisabled}
+                    onChange={(event) => setNewClientName(event.target.value)}
+                    placeholder="Misalnya Bank XYZ"
+                  />
+                </Field>
+                <Field label="Warna proyek" htmlFor="project-color">
+                  <input
+                    id="project-color"
+                    type="color"
+                    className="h-10 w-20 cursor-pointer rounded border border-slate-300 bg-white p-1 disabled:cursor-not-allowed disabled:opacity-60"
+                    value={color}
+                    disabled={formDisabled}
+                    onChange={(event) => setColor(event.target.value)}
+                  />
+                </Field>
+              </>
+            ) : null}
           </div>
+        ) : null}
 
-          <label className="block text-sm font-medium text-slate-700">
-            Nama proyek
-            <input
-              className={`${fieldClass} mt-1 w-full`}
-              value={projectName}
-              maxLength={120}
-              onChange={(event) => setProjectName(event.target.value)}
-              placeholder="Misalnya Mobile Banking"
-            />
-          </label>
-
-          <label className="block text-sm font-medium text-slate-700">
-            Nama client baru
-            <input
-              className={`${fieldClass} mt-1 w-full`}
-              value={clientName}
-              maxLength={120}
-              onChange={(event) => setClientName(event.target.value)}
-              placeholder="Misalnya Bank XYZ"
-            />
-          </label>
-
-          <label className="block text-sm font-medium text-slate-700">
-            Warna proyek
-            <input
-              type="color"
-              className="mt-1 h-10 w-20 cursor-pointer rounded border border-slate-300 bg-white p-1"
-              value={color}
-              onChange={(event) => setColor(event.target.value)}
-            />
-          </label>
-
-          <TalentPicker
-            id="new-project-talents"
-            label="Talent penerima proyek baru"
-            talents={talents}
-            selectedIds={newTalentIds}
-            onChange={(ids) => setNewTalentIds(ids)}
+        <Field label="Talent penerima" htmlFor="project-talents">
+          <Select<TalentOption, true>
+            inputId="project-talents"
+            aria-label="Talent penerima"
+            options={talentOptions}
+            value={talentOptions.filter((option) =>
+              selectedTalentIds.includes(Number(option.value)),
+            )}
+            onChange={(options) =>
+              setSelectedTalentIds(options.map((option) => Number(option.value)))
+            }
+            placeholder="Cari dan pilih talent..."
+            noOptionsMessage={() => "Talent tidak ditemukan"}
+            classNamePrefix="react-select"
+            className="text-sm"
+            isMulti
+            isDisabled={formDisabled || talents.length === 0}
+            closeMenuOnSelect={false}
           />
+        </Field>
 
-          <button
-            type="submit"
-            disabled={saving !== null || loading}
-            className={primaryButtonClass}
-          >
-            {saving === "create" ? <LoaderCircle size={16} className="animate-spin" /> : <Plus size={16} />}
-            Buat dan tugaskan
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" disabled={formDisabled} className={primaryButtonClass}>
+            {saving ? (
+              <LoaderCircle size={16} className="animate-spin" />
+            ) : null}
+            {isNewProject ? "Buat dan tugaskan proyek" : "Tugaskan proyek"}
           </button>
-        </form>
-
-        <form
-          onSubmit={(event) => void handleAssignProject(event)}
-          className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-        >
-          <div>
-            <h2 className="text-lg font-bold text-ink">Tugaskan proyek existing</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Pilih proyek yang sudah ada lalu centang talent penerimanya.
+          {talents.length === 0 && !loading ? (
+            <p className="text-xs text-amber-700">
+              Belum ada talent yang dapat menerima proyek.
             </p>
-          </div>
-
-          <label className="block text-sm font-medium text-slate-700">
-            Proyek
-            <select
-              id="existing-project"
-              className={`${fieldClass} mt-1 w-full`}
-              value={selectedProjectId}
-              onChange={(event) => setSelectedProjectId(event.target.value)}
-            >
-              <option value="">Pilih proyek</option>
-              {projects.map((project) => (
-                <option key={project.projectId} value={project.projectId}>
-                  {project.projectName} — {project.clientName}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <TalentPicker
-            id="assign-talents"
-            label="Talent yang ditugaskan"
-            talents={talents}
-            selectedIds={assignTalentIds}
-            onChange={setAssignTalentIds}
-          />
-
-          <button
-            type="submit"
-            disabled={saving !== null || loading}
-            className={primaryButtonClass}
-          >
-            {saving === "assign" ? <LoaderCircle size={16} className="animate-spin" /> : <Plus size={16} />}
-            Tugaskan proyek
-          </button>
-        </form>
-      </section>
+          ) : null}
+        </div>
+      </form>
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 px-5 py-4">
@@ -360,7 +485,10 @@ export function ProjectManagementPage({
                 projects.map((project) => (
                   <tr key={project.projectId} className="hover:bg-slate-50/70">
                     <td className="px-5 py-4 font-semibold text-ink">
-                      <span className="mr-2 inline-block h-3 w-3 rounded-full align-middle" style={{ backgroundColor: project.color }} />
+                      <span
+                        className="mr-2 inline-block h-3 w-3 rounded-full align-middle"
+                        style={{ backgroundColor: project.color }}
+                      />
                       {project.projectName}
                     </td>
                     <td className="px-5 py-4 text-slate-600">{project.clientName}</td>
@@ -380,51 +508,19 @@ export function ProjectManagementPage({
   );
 }
 
-function TalentPicker({
-  id,
+function Field({
   label,
-  talents,
-  selectedIds,
-  onChange,
+  htmlFor,
+  children,
 }: {
-  id: string;
   label: string;
-  talents: ManagedTalent[];
-  selectedIds: number[];
-  onChange: (ids: number[]) => void;
+  htmlFor: string;
+  children: ReactNode;
 }) {
   return (
-    <fieldset>
-      <legend className="text-sm font-medium text-slate-700">{label}</legend>
-      <div className="mt-2 max-h-44 space-y-2 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3">
-        {talents.length === 0 ? (
-          <p className="text-xs text-slate-500">Tidak ada talent yang tersedia.</p>
-        ) : (
-          talents.map((talent) => {
-            const inputId = `${id}-${talent.userId}`;
-            return (
-              <div key={talent.userId} className="flex items-center gap-2">
-                <input
-                  id={inputId}
-                  type="checkbox"
-                  checked={selectedIds.includes(talent.userId)}
-                  onChange={() =>
-                    onChange(
-                      selectedIds.includes(talent.userId)
-                        ? selectedIds.filter((value) => value !== talent.userId)
-                        : [...selectedIds, talent.userId],
-                    )
-                  }
-                  className="h-4 w-4 rounded border-slate-300 text-brand focus-visible:ring-brand"
-                />
-                <label htmlFor={inputId} className="text-sm text-slate-700">
-                  {talent.fullName} <span className="text-slate-400">({talent.email})</span>
-                </label>
-              </div>
-            );
-          })
-        )}
-      </div>
-    </fieldset>
+    <label htmlFor={htmlFor} className="block text-sm font-medium text-slate-700">
+      {label}
+      <div className="mt-1">{children}</div>
+    </label>
   );
 }

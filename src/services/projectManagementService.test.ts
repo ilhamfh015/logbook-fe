@@ -13,19 +13,25 @@ describe("projectManagementService", () => {
     mockedApiFetch.mockReset();
   });
 
-  it("mengambil daftar proyek dan talent yang dapat ditugaskan", async () => {
+  it("mengambil daftar client, proyek, dan talent yang dapat ditugaskan", async () => {
+    mockedApiFetch.mockResolvedValueOnce([]);
     mockedApiFetch.mockResolvedValueOnce([]);
     mockedApiFetch.mockResolvedValueOnce([]);
 
+    await projectManagementService.getClients();
     await projectManagementService.getProjects();
     await projectManagementService.getTalents();
 
     expect(mockedApiFetch).toHaveBeenNthCalledWith(
       1,
-      "/api/project-management/projects",
+      "/api/project-management/clients",
     );
     expect(mockedApiFetch).toHaveBeenNthCalledWith(
       2,
+      "/api/project-management/projects",
+    );
+    expect(mockedApiFetch).toHaveBeenNthCalledWith(
+      3,
       "/api/project-management/talents",
     );
   });

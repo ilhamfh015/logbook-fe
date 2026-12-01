@@ -7,6 +7,12 @@ export type ManagedTalent = {
   jenis: string | null;
 };
 
+export type ManagedClient = {
+  clientId: number;
+  clientName: string;
+  color: string;
+};
+
 export type ManagedProject = {
   projectId: number;
   projectName: string;
@@ -23,6 +29,10 @@ export type CreateProjectPayload = {
 };
 
 export const projectManagementService = {
+  getClients: async (): Promise<ManagedClient[]> => {
+    return apiFetch<ManagedClient[]>("/api/project-management/clients");
+  },
+
   getProjects: async (): Promise<ManagedProject[]> => {
     return apiFetch<ManagedProject[]>("/api/project-management/projects");
   },
