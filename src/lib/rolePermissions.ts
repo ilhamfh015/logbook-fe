@@ -15,3 +15,7 @@ export function canAccessAdminPage(roles: Roles): boolean {
 export function canAccessReviewPage(roles: Roles): boolean {
   return canAccessTeamPage(roles) || hasRole(roles, "ADMIN");
 }
+
+export function canAccessProjectPage(roles: Roles): boolean {
+  return canAccessTeamPage(roles) || canAccessAdminPage(roles);
+}

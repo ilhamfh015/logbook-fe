@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
   canAccessAdminPage,
+  canAccessProjectPage,
   canAccessReviewPage,
   canAccessTeamPage,
 } from "@/lib/rolePermissions";
 
 type RolePageGuardProps = {
-  access: "team" | "review" | "admin";
+  access: "team" | "review" | "admin" | "project";
   children: ReactNode;
 };
 
@@ -21,7 +22,9 @@ export function RolePageGuard({ access, children }: RolePageGuardProps) {
     ? canAccessTeamPage(user?.roles)
     : access === "admin"
       ? canAccessAdminPage(user?.roles)
-      : canAccessReviewPage(user?.roles);
+      : access === "project"
+        ? canAccessProjectPage(user?.roles)
+        : canAccessReviewPage(user?.roles);
 
   useEffect(() => {
     if (!loading && user && !allowed) router.replace("/");
