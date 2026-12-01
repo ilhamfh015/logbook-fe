@@ -5,8 +5,8 @@ import type { ChangeEvent } from "react";
 import { Download, Upload } from "lucide-react";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { AppSidebar } from "@/components/layout/AppSidebar";
+import { RolePageGuard } from "@/components/auth/RolePageGuard";
 import { ImportResult } from "@/components/admin/ImportResult";
-import { useAuth } from "@/components/auth/AuthProvider";
 import { ApiError } from "@/services/apiClient";
 import {
   adminService,
@@ -16,8 +16,6 @@ import {
 export default function PenggunaPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { user, loading: authLoading } = useAuth();
-  const isAdmin = user?.roles.includes("ADMIN") ?? false;
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [isImporting, setIsImporting] = useState(false);
@@ -105,33 +103,14 @@ export default function PenggunaPage() {
     }
   };
 
-  if (authLoading) {
-    return (
-      <main className="min-h-screen bg-surface px-5 py-12 text-ink">
-        <p className="mx-auto max-w-3xl text-sm text-slate-600">
-          Memeriksa akses admin...
-        </p>
-      </main>
-    );
-  }
-
-  if (!isAdmin) {
-    return (
-      <main className="min-h-screen bg-surface px-5 py-12 text-ink">
-        <div className="mx-auto max-w-3xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
-          Halaman ini hanya dapat diakses oleh Admin.
-        </div>
-      </main>
-    );
-  }
-
   return (
-    <main className="min-h-screen bg-surface text-ink">
-      <div className="flex min-h-screen w-full">
-        <AppSidebar activeItem="pengguna" />
+    <RolePageGuard access="admin">
+      <main className="min-h-screen bg-surface text-ink">
+        <div className="flex min-h-screen w-full">
+          <AppSidebar activeItem="pengguna" />
 
-        <section className="min-w-0 flex-1">
-          <AppHeader />
+          <section className="min-w-0 flex-1">
+            <AppHeader />
 
           <div className="mx-auto w-full max-w-6xl px-6 py-8">
             <div className="mb-8">
@@ -235,8 +214,9 @@ export default function PenggunaPage() {
               />
             ) : null}
           </div>
-        </section>
-      </div>
-    </main>
+          </section>
+        </div>
+      </main>
+    </RolePageGuard>
   );
 }
