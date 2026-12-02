@@ -69,6 +69,7 @@ export function ProjectManagementPage({
     project: ManagedProject;
     talent: ManagedTalent;
   } | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const [clientChoice, setClientChoice] = useState("");
   const [projectChoice, setProjectChoice] = useState("");
@@ -296,7 +297,7 @@ export function ProjectManagementPage({
     setFormErrors([]);
     try {
       await projectManagementService.deleteProject(deleteTarget.projectId);
-      setNotice(`Proyek "${deleteTarget.projectName}" berhasil dihapus.`);
+      setSuccessMessage(`Proyek "${deleteTarget.projectName}" berhasil dihapus.`);
       setDeleteTarget(null);
       setProjectChoice("");
       setClientChoice("");
@@ -322,7 +323,7 @@ export function ProjectManagementPage({
         unassignTarget.talent.userId,
         audience,
       );
-      setNotice(
+      setSuccessMessage(
         `Proyek "${unassignTarget.project.projectName}" berhasil dihapus dari ${unassignTarget.talent.fullName}.`,
       );
       setUnassignTarget(null);
@@ -374,12 +375,17 @@ export function ProjectManagementPage({
       <ErrorNotice items={formErrors} variant="banner" />
 
       {notice ? (
-        <p
+        <div
           role="status"
-          className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+          className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 shadow-sm animate-in fade-in slide-in-from-top-2"
         >
+          <div className="rounded-full bg-emerald-200 p-1 text-emerald-700">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </div>
           {notice}
-        </p>
+        </div>
       ) : null}
 
       <form
@@ -634,6 +640,23 @@ export function ProjectManagementPage({
           <strong>{unassignTarget?.talent.fullName}</strong>. Proyek tetap
           tersedia untuk talent lain.
         </p>
+      </Dialog>
+
+      <Dialog
+        open={successMessage !== null}
+        title="Berhasil"
+        confirmLabel="OK"
+        onCancel={() => setSuccessMessage(null)}
+        onConfirm={() => setSuccessMessage(null)}
+      >
+        <div className="flex items-center gap-3 text-emerald-700">
+          <div className="rounded-full bg-emerald-100 p-2">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </div>
+          <p className="text-slate-700">{successMessage}</p>
+        </div>
       </Dialog>
     </main>
   );
