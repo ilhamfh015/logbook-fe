@@ -644,18 +644,19 @@ export function ProjectManagementPage({
 
       <Dialog
         open={successMessage !== null}
-        title="Berhasil"
-        confirmLabel="OK"
+        title=""
+        confirmLabel="Tutup"
         onCancel={() => setSuccessMessage(null)}
         onConfirm={() => setSuccessMessage(null)}
       >
-        <div className="flex items-center gap-3 text-emerald-700">
-          <div className="rounded-full bg-emerald-100 p-2">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        <div className="flex flex-col items-center justify-center py-4 text-center">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
           </div>
-          <p className="text-slate-700">{successMessage}</p>
+          <h3 className="mb-2 text-xl font-bold text-slate-800">Berhasil Dihapus</h3>
+          <p className="text-slate-500">{successMessage}</p>
         </div>
       </Dialog>
     </main>
