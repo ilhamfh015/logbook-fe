@@ -528,14 +528,14 @@ export function ProjectManagementPage({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-[820px] text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500">
               <tr>
                 <th className="px-5 py-3 font-semibold">Proyek</th>
                 <th className="px-5 py-3 font-semibold">Client</th>
                 <th className="px-5 py-3 font-semibold">Talent</th>
                 {isAdminAudience ? (
-                  <th className="px-5 py-3 font-semibold">Aksi</th>
+                  <th className="px-5 py-3 text-right font-semibold">Aksi</th>
                 ) : null}
               </tr>
             </thead>
@@ -551,42 +551,67 @@ export function ProjectManagementPage({
                 </tr>
               ) : (
                 projects.map((project) => (
-                  <tr key={project.projectId} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-4 font-semibold text-ink">
-                      <span
-                        className="mr-2 inline-block h-3 w-3 rounded-full align-middle"
-                        style={{ backgroundColor: project.color }}
-                      />
-                      {project.projectName}
+                  <tr
+                    key={project.projectId}
+                    className="align-top transition-colors hover:bg-slate-50/70"
+                  >
+                    <td className="px-5 py-4">
+                      <div className="flex items-start gap-3">
+                        <span
+                          className="mt-1 h-3.5 w-3.5 shrink-0 rounded-full shadow-sm ring-2 ring-white"
+                          style={{ backgroundColor: project.color }}
+                        />
+                        <span className="font-semibold text-ink">
+                          {project.projectName}
+                        </span>
+                      </div>
                     </td>
-                    <td className="px-5 py-4 text-slate-600">{project.clientName}</td>
-                    <td className="px-5 py-4 text-slate-600">
+                    <td className="px-5 py-4">
+                      <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+                        {project.clientName}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4">
                       {project.talents.length > 0 ? (
-                        <div className="flex flex-wrap gap-2">
-                          {project.talents.map((talent) => (
-                            <span
-                              key={talent.userId}
-                              className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-700"
-                            >
-                              {talent.fullName}
-                              <button
-                                type="button"
-                                aria-label={`Hapus proyek ${project.projectName} dari ${talent.fullName}`}
-                                disabled={formDisabled}
-                                onClick={() => setUnassignTarget({ project, talent })}
-                                className="rounded-full p-0.5 text-slate-500 hover:bg-slate-200 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-60"
-                              >
-                                <X size={13} />
-                              </button>
-                            </span>
-                          ))}
+                        <div className="space-y-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                            {project.talents.length} talent
+                          </p>
+                          <ul className="flex flex-wrap gap-2">
+                            {project.talents.map((talent) => (
+                              <li key={talent.userId}>
+                                <span className="group inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-1.5 text-xs text-slate-700 shadow-sm transition hover:border-slate-300">
+                                  <span
+                                    className="flex h-6 w-6 items-center justify-center rounded-full bg-brand/10 text-[10px] font-bold text-brand"
+                                    aria-hidden="true"
+                                  >
+                                    {initials(talent.fullName)}
+                                  </span>
+                                  <span className="font-medium">{talent.fullName}</span>
+                                  <button
+                                    type="button"
+                                    aria-label={`Hapus proyek ${project.projectName} dari ${talent.fullName}`}
+                                    disabled={formDisabled}
+                                    onClick={() =>
+                                      setUnassignTarget({ project, talent })
+                                    }
+                                    className="rounded-full p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+                                  >
+                                    <X size={12} />
+                                  </button>
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
                         </div>
                       ) : (
-                        "Belum ada talent"
+                        <span className="text-xs text-slate-400">
+                          Belum ada talent
+                        </span>
                       )}
                     </td>
                     {isAdminAudience ? (
-                      <td className="px-5 py-4">
+                      <td className="px-5 py-4 text-right">
                         <button
                           type="button"
                           aria-label={`Hapus proyek ${project.projectName}`}
@@ -661,6 +686,15 @@ export function ProjectManagementPage({
       </Dialog>
     </main>
   );
+}
+
+function initials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
 }
 
 function Field({
