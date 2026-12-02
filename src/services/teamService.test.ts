@@ -29,6 +29,15 @@ describe("getTeam", () => {
     expect(mockedApiFetch).toHaveBeenCalledWith("/api/team?scope=ADMIN");
   });
 
+  it("includes the requested date when given", async () => {
+    mockedApiFetch.mockResolvedValue([]);
+
+    await expect(getTeam("ATASAN", "2026-11-09")).resolves.toEqual([]);
+    expect(mockedApiFetch).toHaveBeenCalledWith(
+      "/api/team?scope=ATASAN&date=2026-11-09",
+    );
+  });
+
   it("returns an empty list for a non-array response", async () => {
     mockedApiFetch.mockResolvedValue({ members: [] });
 

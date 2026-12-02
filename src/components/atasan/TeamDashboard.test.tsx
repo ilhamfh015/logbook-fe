@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TeamDashboard } from "@/components/atasan/TeamDashboard";
@@ -13,6 +13,13 @@ vi.mock("@/services/teamService", () => ({
 const mockedGetTeam = vi.mocked(getTeam);
 const mockedGetPendingDays = vi.mocked(getPendingDays);
 type PendingDay = Awaited<ReturnType<typeof getPendingDays>>[number];
+
+const todayJakarta = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Jakarta",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+}).format(new Date());
 
 function mockPendingDays(waiting: PendingDay[] = [], repairs: PendingDay[] = []) {
   mockedGetPendingDays.mockImplementation(async (status) => (
@@ -84,19 +91,57 @@ describe("TeamDashboard", () => {
     expect(await screen.findByText("Rina Aulia")).toBeInTheDocument();
   });
 
-  it("menampilkan keadaan kosong dan kontrol tanggal nonaktif tanpa teks demo", async () => {
+  it("menampilkan keadaan kosong dengan kontrol tanggal yang dapat dipakai", async () => {
     mockedGetTeam.mockResolvedValue([]);
 
     render(<TeamDashboard />);
 
     expect(await screen.findByText("Belum ada anggota tim.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Hari sebelumnya" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Hari sebelumnya" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Hari berikutnya" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Hari sebelumnya" })).toHaveAttribute(
-      "title",
-      "Daftar tim saat ini hanya untuk hari ini.",
-    );
+    expect(screen.getByLabelText("Tanggal")).toHaveValue(todayJakarta);
+    expect(screen.getByLabelText("Tanggal")).toHaveAttribute("max", todayJakarta);
     expect(screen.queryByText(/Data demonstrasi/)).not.toBeInTheDocument();
+  });
+
+  it("memuat ulang daftar tim saat tanggal dipilih", async () => {
+    mockedGetTeam.mockResolvedValue(teamResponse);
+
+    render(<TeamDashboard />);
+
+    await screen.findByText("Rina Aulia");
+    fireEvent.change(screen.getByLabelText("Tanggal"), {
+      target: { value: "2026-11-10" },
+    });
+
+    await waitFor(() =>
+      expect(mockedGetTeam).toHaveBeenLastCalledWith("ATASAN", "2026-11-10"),
+    );
+    expect(screen.getByLabelText("Tanggal")).toHaveValue("2026-11-10");
+    expect(screen.getByText("Selasa, 10 Nov 2026")).toBeInTheDocument();
+    expect(
+      screen.getByText("Status aktivitas anggota pada Selasa, 10 Nov 2026"),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hari ini" }));
+
+    await waitFor(() =>
+      expect(mockedGetTeam).toHaveBeenLastCalledWith("ATASAN", todayJakarta),
+    );
+    expect(screen.getByLabelText("Tanggal")).toHaveValue(todayJakarta);
+  });
+
+  it("berpindah ke hari sebelumnya lewat tombol navigasi", async () => {
+    mockedGetTeam.mockResolvedValue(teamResponse);
+
+    render(<TeamDashboard />);
+
+    await screen.findByText("Rina Aulia");
+    fireEvent.click(screen.getByRole("button", { name: "Hari sebelumnya" }));
+
+    await waitFor(() =>
+      expect(mockedGetTeam).toHaveBeenLastCalledWith("ATASAN", "2026-11-16"),
+    );
   });
 
   it("menampilkan '-' jika API tidak memberi status cuti atau libur", async () => {
@@ -105,7 +150,7 @@ describe("TeamDashboard", () => {
     render(<TeamDashboard />);
 
     await screen.findByText("Rina Aulia");
-    const leaveCard = screen.getByText("Cuti atau libur hari ini").closest("article");
+    const leaveCard = screen.getByText("Cuti atau libur").closest("article");
     expect(leaveCard).not.toBeNull();
     expect(within(leaveCard!).getByText("-")).toBeInTheDocument();
   });
@@ -121,7 +166,7 @@ describe("TeamDashboard", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Total talent")).toBeInTheDocument();
     expect(screen.getByText("Ringkasan seluruh talent")).toBeInTheDocument();
-    expect(mockedGetTeam).toHaveBeenCalledWith("ADMIN");
+    expect(mockedGetTeam).toHaveBeenCalledWith("ADMIN", undefined);
     expect(
       screen.getByRole("link", { name: "Buka Daily Log Rina Aulia" }),
     ).toHaveAttribute("href", "/admin/tim/27/2026-11-17");
@@ -133,7 +178,7 @@ describe("TeamDashboard", () => {
     render(<TeamDashboard />);
 
     await screen.findByText("Rina Aulia");
-    expect(mockedGetTeam).toHaveBeenCalledWith("ATASAN");
+    expect(mockedGetTeam).toHaveBeenCalledWith("ATASAN", undefined);
   });
 
   it("menampilkan chip tertaut berurutan dengan tag otomatis dan jumlah dari daftar", async () => {

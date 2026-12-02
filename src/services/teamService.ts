@@ -13,8 +13,13 @@ export type TeamPendingDay = {
   autoSubmitted: boolean;
 };
 
-export async function getTeam(scope: TeamScope = "ATASAN"): Promise<TeamMemberDto[]> {
-  const response = await apiFetch<unknown>(`/api/team?scope=${scope}`);
+export async function getTeam(
+  scope: TeamScope = "ATASAN",
+  date?: string,
+): Promise<TeamMemberDto[]> {
+  const query = new URLSearchParams({ scope });
+  if (date) query.set("date", date);
+  const response = await apiFetch<unknown>(`/api/team?${query.toString()}`);
   return Array.isArray(response) ? response as TeamMemberDto[] : [];
 }
 
