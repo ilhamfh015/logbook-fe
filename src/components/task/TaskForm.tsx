@@ -408,7 +408,7 @@ export function TaskForm({
               <ProjectChip
                 key={item.project_id}
                 name={item.project_name}
-                color={projectChipColor(item)}
+                color={item.color || "blue"}
                 selected={selectedProjectId === String(item.project_id)}
                 onClick={() => { setProjectId(String(item.project_id)); notifyFieldChange("project"); }}
               />
@@ -561,10 +561,7 @@ function statusForOption(option: WorkStatusOption): WorkStatus | undefined {
   return undefined;
 }
 
-function projectChipColor(project: ProjectOption) {
-  const projectLabel = `${project.client_name} ${project.project_name} ${project.color}`.toLowerCase();
-  return projectLabel.includes("asuransi") || projectLabel.includes("orange") ? "orange" : "blue";
-}
+
 
 function isValidTicket(ticket: string) {
   return /^(?:[A-Za-z][A-Za-z0-9]*-[0-9]+)?$/.test(ticket);
