@@ -240,7 +240,7 @@ describe("TeamDashboard", () => {
       "/tim/27/2026-11-06",
     );
     expect(screen.getAllByText("terkirim otomatis")).toHaveLength(1);
-    expect(screen.getByText("Menunggu keputusan").closest("article")).toHaveTextContent("3 hari");
+    expect(screen.getByText("Menunggu keputusan", { selector: "p" }).closest("article")).toHaveTextContent("3 hari");
     expect(mockedGetPendingDays).toHaveBeenCalledWith();
     expect(mockedGetPendingDays).toHaveBeenCalledWith("PERBAIKAN_DIAJUKAN");
   });
@@ -266,8 +266,8 @@ describe("TeamDashboard", () => {
 
     expect(await screen.findByText("Rina Aulia")).toBeInTheDocument();
     expect(screen.getByText("Daftar hari menunggu belum dapat dimuat.")).toBeInTheDocument();
-    expect(screen.getByText("Menunggu keputusan").closest("article")).toHaveTextContent("3 hari");
-    expect(screen.getByText("2 hari menunggu")).toBeInTheDocument();
+    expect(screen.getByText("Menunggu keputusan", { selector: "p" }).closest("article")).toHaveTextContent("3 hari");
+    expect(screen.getByText("+2 hari lainnya")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -303,11 +303,11 @@ describe("TeamDashboard", () => {
     ]);
     expect(screen.getByRole("link", {
       name: "Buka perbaikan Daily Log Rina Aulia Jum 6 Nov · 7 j 30 m",
-    })).toHaveClass("bg-cyan-100");
+    })).toHaveClass("bg-cyan-50");
     expect(screen.getByText("Perbaikan diajukan", { selector: "span" })).toBeInTheDocument();
     expect(screen.getByRole("link", {
       name: "Buka Daily Log Rina Aulia Sen 9 Nov · 7 j 30 m",
-    })).toHaveClass("bg-slate-100");
+    })).toHaveClass("bg-slate-50");
     expect(screen.getAllByText("terkirim otomatis")).toHaveLength(2);
     expect(screen.getByText("Menunggu keputusan", { selector: "p" }).closest("article"))
       .toHaveTextContent("1 hari");

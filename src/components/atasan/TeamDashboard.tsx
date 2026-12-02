@@ -274,13 +274,13 @@ export function TeamDashboard({
         <SummaryCard
           title="Menunggu keputusan"
           value={summaryReady ? `${pendingDays} hari` : "—"}
-          description="Daily Log menunggu"
+          description="Daily Log belum disetujui"
           icon={<Clock3 size={20} />}
         />
         <SummaryCard
           title="Perbaikan diajukan"
           value={summaryReady ? String(revisionCount) : "—"}
-          description="Menunggu pemeriksaan"
+          description="Daily Log perlu diperiksa"
           icon={<AlertCircle size={20} />}
         />
         <SummaryCard
@@ -376,50 +376,12 @@ export function TeamDashboard({
                   </td>
 
                   <td className="px-5 py-4">
-                    {(pendingItemsByUser.get(member.id) ?? []).length > 0 ? (
-                      <div className="space-y-1">
-                        {(pendingItemsByUser.get(member.id) ?? []).map((item) => {
-                          const isRepair = item.kind === "perbaikan";
-                          const itemKey = `${member.id}-${item.kind ?? "menunggu"}-${item.date ?? item.text}`;
-
-                          if (!item.date) {
-                            return (
-                              <p key={itemKey} className="text-xs text-slate-600">
-                                {item.text}
-                              </p>
-                            );
-                          }
-
-                          return (
-                            <span key={itemKey} className="inline-flex flex-wrap items-center gap-1.5">
-                              <Link
-                                href={`${reviewBasePath}/${member.id}/${item.date}`}
-                                aria-label={isRepair
-                                  ? `Buka perbaikan Daily Log ${member.name} ${item.text}`
-                                  : `Buka Daily Log ${member.name} ${item.text}`}
-                                className={`inline-flex rounded-full px-2.5 py-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${isRepair
-                                  ? "bg-cyan-100 text-cyan-900 hover:bg-cyan-200"
-                                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
-                              >
-                                {item.text}
-                              </Link>
-                              {isRepair && (
-                                <span className="rounded-full bg-cyan-100 px-2 py-1 text-[10px] font-medium text-cyan-900">
-                                  Perbaikan diajukan
-                                </span>
-                              )}
-                              {item.autoSubmitted && (
-                                <span className="rounded-full bg-teal-50 px-2 py-1 text-[10px] font-medium text-teal-700">
-                                  terkirim otomatis
-                                </span>
-                              )}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <span className="text-xs text-slate-400">Tidak ada</span>
-                    )}
+                    <PendingDaysCell
+                      member={member}
+                      items={pendingItemsByUser.get(member.id) ?? []}
+                      basePath={reviewBasePath}
+                      waitingListLoaded={pendingDaysLoaded}
+                    />
                   </td>
 
                   <td className="px-5 py-4 text-right">
@@ -460,6 +422,107 @@ export function TeamDashboard({
         </div>
       </section>
     </main>
+  );
+}
+
+/** Daftar hari yang menunggu keputusan/perbaikan untuk satu anggota tim. */
+function PendingDaysCell({
+  member,
+  items,
+  basePath,
+  waitingListLoaded,
+}: {
+  member: TeamMemberRow;
+  items: TeamPendingItem[];
+  basePath: string;
+  waitingListLoaded: boolean;
+}) {
+  const datedItems = items.filter((item) => item.date !== null);
+  const waitingDated = datedItems.filter((item) => item.kind !== "perbaikan").length;
+  const repairCount = datedItems.filter((item) => item.kind === "perbaikan").length;
+  const waitingCount = waitingListLoaded
+    ? waitingDated
+    : Math.max(member.pendingDays, waitingDated);
+  const otherWaiting = Math.max(waitingCount - waitingDated, 0);
+  const hasAny = waitingCount > 0 || repairCount > 0 || datedItems.length > 0;
+
+  if (!hasAny) {
+    return <span className="text-xs text-slate-400">Tidak ada</span>;
+  }
+
+  return (
+    <div className="min-w-56 space-y-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {waitingCount > 0 ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
+            <Clock3 size={12} aria-hidden="true" />
+            {waitingCount} hari menunggu
+          </span>
+        ) : null}
+        {repairCount > 0 ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-cyan-50 px-2.5 py-1 text-[11px] font-semibold text-cyan-700 ring-1 ring-inset ring-cyan-200">
+            <AlertCircle size={12} aria-hidden="true" />
+            {repairCount} perbaikan
+          </span>
+        ) : null}
+      </div>
+
+      {datedItems.length > 0 ? (
+        <ul className="space-y-1.5">
+          {datedItems.map((item) => {
+            const isRepair = item.kind === "perbaikan";
+            const itemKey = `${member.id}-${item.kind ?? "menunggu"}-${item.date}`;
+
+            return (
+              <li key={itemKey}>
+                <Link
+                  href={`${basePath}/${member.id}/${item.date}`}
+                  aria-label={isRepair
+                    ? `Buka perbaikan Daily Log ${member.name} ${item.text}`
+                    : `Buka Daily Log ${member.name} ${item.text}`}
+                  className={`group flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                    isRepair
+                      ? "border-cyan-200 bg-cyan-50 text-cyan-900 hover:border-cyan-300 hover:bg-cyan-100"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                      isRepair ? "bg-cyan-500" : "bg-amber-500"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-semibold">
+                      {item.text}
+                    </span>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-medium uppercase tracking-wide opacity-70">
+                      {isRepair ? "Perbaikan diajukan" : "Menunggu keputusan"}
+                      {item.autoSubmitted ? (
+                        <span className="rounded-full bg-white/70 px-1.5 py-0.5 normal-case tracking-normal">
+                          terkirim otomatis
+                        </span>
+                      ) : null}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    size={14}
+                    className="shrink-0 opacity-50 transition group-hover:translate-x-0.5 group-hover:opacity-80"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+
+      {datedItems.length > 0 && otherWaiting > 0 ? (
+        <p className="text-[11px] text-slate-500">
+          +{otherWaiting} hari lainnya
+        </p>
+      ) : null}
+    </div>
   );
 }
 
