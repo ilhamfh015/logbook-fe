@@ -298,7 +298,7 @@ export function TimelinePreview({
                   >
                     <Info size={15} />
                   </summary>
-                  <span className="absolute right-0 top-7 z-20 w-56 rounded-lg border border-slate-200 bg-white p-3 text-xs leading-5 text-slate-600 shadow-lg">
+                  <span className="absolute right-0 top-7 z-50 w-56 rounded-lg border border-slate-200 bg-white p-3 text-xs leading-5 text-slate-600 shadow-lg">
                     Rentang task yang waktunya bersamaan dihitung satu kali pada
                     total harian.
                   </span>
