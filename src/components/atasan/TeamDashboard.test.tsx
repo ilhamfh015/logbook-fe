@@ -104,6 +104,22 @@ describe("TeamDashboard", () => {
     expect(screen.queryByText(/Data demonstrasi/)).not.toBeInTheDocument();
   });
 
+  it("membuka pemilih tanggal saat kontrol tanggal diklik", async () => {
+    mockedGetTeam.mockResolvedValue(teamResponse);
+    const showPicker = vi.fn();
+    Object.defineProperty(HTMLInputElement.prototype, "showPicker", {
+      configurable: true,
+      value: showPicker,
+    });
+
+    render(<TeamDashboard />);
+
+    await screen.findByText("Rina Aulia");
+    fireEvent.click(screen.getByLabelText("Tanggal"));
+
+    expect(showPicker).toHaveBeenCalledTimes(1);
+  });
+
   it("memuat ulang daftar tim saat tanggal dipilih", async () => {
     mockedGetTeam.mockResolvedValue(teamResponse);
 

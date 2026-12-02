@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -66,6 +66,7 @@ export function TeamDashboard({
   const isAdminAudience = audience === "admin";
   const [requestKey, setRequestKey] = useState(0);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const dateInputRef = useRef<HTMLInputElement>(null);
   const [requestResult, setRequestResult] = useState<{
     key: number;
     members: TeamMemberRow[];
@@ -158,6 +159,15 @@ export function TeamDashboard({
     setSelectedDate(nextDate);
     setRequestKey((key) => key + 1);
   };
+  const openDatePicker = () => {
+    const input = dateInputRef.current;
+    if (!input) return;
+    try {
+      input.showPicker();
+    } catch {
+      input.focus();
+    }
+  };
   const reviewBasePath = isAdminAudience ? "/admin/tim" : "/tim";
   const pendingDays = pendingDaysLoaded
     ? pendingDaysResult.count
@@ -213,10 +223,12 @@ export function TeamDashboard({
             <CalendarDays size={17} className="text-brand" />
             <span>{formatDate(activeDate)}</span>
             <input
+              ref={dateInputRef}
               type="date"
               aria-label="Tanggal"
               value={activeDate}
               max={todayKey}
+              onClick={openDatePicker}
               onChange={(event) => {
                 const nextDate = event.currentTarget.value;
                 if (isDateKey(nextDate) && nextDate <= todayKey) changeDate(nextDate);
