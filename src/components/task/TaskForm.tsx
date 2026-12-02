@@ -352,7 +352,7 @@ export function TaskForm({
     const externalHasError = visibleExternalItems.some((item) => item.field === field);
     if (!message && !externalHasError) return null;
     return (
-      <p id={fieldErrorIds[field]} className="mt-1 text-xs font-medium text-gray-700" role="status">
+      <p id={fieldErrorIds[field]} className="mt-1 text-xs font-medium text-red-600" role="status">
         {showSummary ? (
           <>
             Perlu diperbaiki.<span className="sr-only">{message}</span>
@@ -401,7 +401,7 @@ export function TaskForm({
       {loading ? <p className="text-sm text-slate-500" role="status">Memuat pilihan task...</p> : null}
 
       {!isBreakTask ? (
-        <fieldset id={fieldElementIds.project} tabIndex={-1} disabled={loading || blocked || saving} aria-invalid={hasError("project")} aria-describedby={hasError("project") ? fieldErrorIds.project : undefined} className={`disabled:opacity-70 ${hasError("project") ? "rounded-lg border border-gray-500 p-3" : ""}`}>
+        <fieldset id={fieldElementIds.project} tabIndex={-1} disabled={loading || blocked || saving} aria-invalid={hasError("project")} aria-describedby={hasError("project") ? fieldErrorIds.project : undefined} className={`disabled:opacity-70 ${hasError("project") ? "rounded-lg border border-red-500 p-3" : ""}`}>
           <legend className="mb-2 text-sm font-semibold text-ink">Proyek <span className="text-brand">*</span></legend>
           <div className="flex flex-wrap gap-2">
             {projects.map((item) => (
