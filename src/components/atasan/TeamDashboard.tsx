@@ -11,8 +11,11 @@ import {
   AlertCircle,
   CalendarOff,
   ArrowUpRight,
+  Search,
+  X,
 } from "lucide-react";
 import { ErrorNotice } from "@/components/shared/ErrorNotice";
+import { FocusTrap } from "@/components/shared/FocusTrap";
 import { itemsFromApiError } from "@/lib/errorItems";
 import {
   mapPendingDaysByUser,
@@ -66,6 +69,8 @@ export function TeamDashboard({
   const isAdminAudience = audience === "admin";
   const [requestKey, setRequestKey] = useState(0);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [pendingDetailId, setPendingDetailId] = useState<number | null>(null);
   const dateInputRef = useRef<HTMLInputElement>(null);
   const [requestResult, setRequestResult] = useState<{
     key: number;
@@ -189,6 +194,17 @@ export function TeamDashboard({
     pendingDaysLoaded ? pendingDaysResult.byUser : fallbackWaitingByUser,
     repairDaysLoaded ? repairDaysResult.byUser : fallbackRepairByUser,
   );
+  const searchTerm = search.trim().toLocaleLowerCase("id-ID");
+  const filteredMembers = searchTerm
+    ? members.filter((member) =>
+      member.name.toLocaleLowerCase("id-ID").includes(searchTerm)
+      || member.jenis.toLocaleLowerCase("id-ID").includes(searchTerm),
+    )
+    : members;
+  const pendingDetailMember =
+    pendingDetailId === null
+      ? null
+      : members.find((member) => member.id === pendingDetailId) ?? null;
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-5 py-7 lg:px-8">
@@ -292,20 +308,43 @@ export function TeamDashboard({
       </section>
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 px-5 py-4">
-          <h2 className="font-bold text-ink">
-            {isAdminAudience ? "Ringkasan seluruh talent" : "Ringkasan anggota tim"}
-          </h2>
-          <p className="mt-1 text-xs text-slate-500">
-            {isToday
-              ? (isAdminAudience
-                ? "Status aktivitas seluruh talent hari ini"
-                : "Status aktivitas anggota hari ini")
-              : (isAdminAudience
-                ? `Status aktivitas seluruh talent pada ${formatDate(activeDate)}`
-                : `Status aktivitas anggota pada ${formatDate(activeDate)}`)}
-          </p>
+        <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 className="font-bold text-ink">
+              {isAdminAudience ? "Ringkasan seluruh talent" : "Ringkasan anggota tim"}
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {isToday
+                ? (isAdminAudience
+                  ? "Status aktivitas seluruh talent hari ini"
+                  : "Status aktivitas anggota hari ini")
+                : (isAdminAudience
+                  ? `Status aktivitas seluruh talent pada ${formatDate(activeDate)}`
+                  : `Status aktivitas anggota pada ${formatDate(activeDate)}`)}
+            </p>
+          </div>
+          <label className="relative block w-full sm:w-72">
+            <span className="sr-only">Cari anggota</span>
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.currentTarget.value)}
+              placeholder="Cari nama anggota..."
+              aria-label="Cari anggota"
+              className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+            />
+          </label>
         </div>
+        {searchTerm ? (
+          <p className="px-5 pb-3 text-xs font-medium text-brand">
+            Menampilkan {filteredMembers.length} dari {members.length} anggota
+          </p>
+        ) : null}
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[850px] text-left text-sm">
@@ -343,15 +382,17 @@ export function TeamDashboard({
                     </div>
                   </td>
                 </tr>
-              ) : members.length === 0 ? (
+              ) : filteredMembers.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-5 py-8 text-center text-sm text-slate-500">
-                    {isAdminAudience
-                      ? "Belum ada talent."
-                      : "Belum ada anggota tim."}
+                    {searchTerm
+                      ? `Tidak ada anggota bernama "${search.trim()}".`
+                      : (isAdminAudience
+                        ? "Belum ada talent."
+                        : "Belum ada anggota tim.")}
                   </td>
                 </tr>
-              ) : members.map((member) => (
+              ) : filteredMembers.map((member) => (
                 <tr key={member.id} className="hover:bg-slate-50/70">
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
@@ -379,8 +420,8 @@ export function TeamDashboard({
                     <PendingDaysCell
                       member={member}
                       items={pendingItemsByUser.get(member.id) ?? []}
-                      basePath={reviewBasePath}
                       waitingListLoaded={pendingDaysLoaded}
+                      onOpenDetail={() => setPendingDetailId(member.id)}
                     />
                   </td>
 
@@ -401,7 +442,7 @@ export function TeamDashboard({
 
         <div className="border-t border-slate-100 px-5 py-3">
           <p className="text-xs text-slate-500">
-            Klik Buka atau hari menunggu untuk melihat Daily Log. Tombol
+            Klik Buka atau Rincian untuk melihat Daily Log. Tombol
             Setujui dan Tolak ada di halaman tersebut. Jam = total harian,
             aktivitas paralel dihitung sekali.
           </p>
@@ -421,29 +462,61 @@ export function TeamDashboard({
           </p>
         </div>
       </section>
+
+      {pendingDetailMember ? (
+        <PendingDaysDialog
+          member={pendingDetailMember}
+          items={pendingItemsByUser.get(pendingDetailMember.id) ?? []}
+          basePath={reviewBasePath}
+          waitingListLoaded={pendingDaysLoaded}
+          onClose={() => setPendingDetailId(null)}
+        />
+      ) : null}
     </main>
   );
 }
 
-/** Daftar hari yang menunggu keputusan/perbaikan untuk satu anggota tim. */
-function PendingDaysCell({
-  member,
-  items,
-  basePath,
-  waitingListLoaded,
-}: {
-  member: TeamMemberRow;
-  items: TeamPendingItem[];
-  basePath: string;
-  waitingListLoaded: boolean;
-}) {
+/** Ringkasan hari yang menunggu keputusan/perbaikan untuk satu anggota tim. */
+function summarizePendingItems(
+  items: TeamPendingItem[],
+  waitingListLoaded: boolean,
+  pendingDaysFallback: number,
+) {
   const datedItems = items.filter((item) => item.date !== null);
   const waitingDated = datedItems.filter((item) => item.kind !== "perbaikan").length;
   const repairCount = datedItems.filter((item) => item.kind === "perbaikan").length;
   const waitingCount = waitingListLoaded
     ? waitingDated
-    : Math.max(member.pendingDays, waitingDated);
-  const otherWaiting = Math.max(waitingCount - waitingDated, 0);
+    : Math.max(pendingDaysFallback, waitingDated);
+
+  return {
+    datedItems,
+    waitingCount,
+    repairCount,
+    otherWaiting: Math.max(waitingCount - waitingDated, 0),
+  };
+}
+
+/**
+ * Kolom ringkas: hanya menampilkan jumlah hari menunggu/perbaikan agar tinggi
+ * baris tetap pendek. Tanggal lengkap dibuka lewat dialog "Rincian".
+ */
+function PendingDaysCell({
+  member,
+  items,
+  waitingListLoaded,
+  onOpenDetail,
+}: {
+  member: TeamMemberRow;
+  items: TeamPendingItem[];
+  waitingListLoaded: boolean;
+  onOpenDetail: () => void;
+}) {
+  const { datedItems, waitingCount, repairCount } = summarizePendingItems(
+    items,
+    waitingListLoaded,
+    member.pendingDays,
+  );
   const hasAny = waitingCount > 0 || repairCount > 0 || datedItems.length > 0;
 
   if (!hasAny) {
@@ -451,77 +524,168 @@ function PendingDaysCell({
   }
 
   return (
-    <div className="min-w-56 space-y-2">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {waitingCount > 0 ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
-            <Clock3 size={12} aria-hidden="true" />
-            {waitingCount} hari menunggu
-          </span>
-        ) : null}
-        {repairCount > 0 ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-cyan-50 px-2.5 py-1 text-[11px] font-semibold text-cyan-700 ring-1 ring-inset ring-cyan-200">
-            <AlertCircle size={12} aria-hidden="true" />
-            {repairCount} perbaikan
-          </span>
-        ) : null}
-      </div>
-
+    <div className="flex flex-wrap items-center gap-1.5">
+      {waitingCount > 0 ? (
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
+          <Clock3 size={12} aria-hidden="true" />
+          {waitingCount} hari menunggu
+        </span>
+      ) : null}
+      {repairCount > 0 ? (
+        <span className="inline-flex items-center gap-1 rounded-full bg-cyan-50 px-2.5 py-1 text-[11px] font-semibold text-cyan-700 ring-1 ring-inset ring-cyan-200">
+          <AlertCircle size={12} aria-hidden="true" />
+          {repairCount} perbaikan
+        </span>
+      ) : null}
       {datedItems.length > 0 ? (
-        <ul className="space-y-1.5">
-          {datedItems.map((item) => {
-            const isRepair = item.kind === "perbaikan";
-            const itemKey = `${member.id}-${item.kind ?? "menunggu"}-${item.date}`;
+        <button
+          type="button"
+          onClick={onOpenDetail}
+          aria-label={`Lihat rincian hari menunggu ${member.name}`}
+          className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-brand hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          Rincian
+          <ChevronRight size={12} aria-hidden="true" />
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
-            return (
-              <li key={itemKey}>
-                <Link
-                  href={`${basePath}/${member.id}/${item.date}`}
-                  aria-label={isRepair
-                    ? `Buka perbaikan Daily Log ${member.name} ${item.text}`
-                    : `Buka Daily Log ${member.name} ${item.text}`}
-                  className={`group flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
-                    isRepair
-                      ? "border-cyan-200 bg-cyan-50 text-cyan-900 hover:border-cyan-300 hover:bg-cyan-100"
-                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      isRepair ? "bg-cyan-500" : "bg-amber-500"
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-semibold">
-                      {item.text}
-                    </span>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-medium uppercase tracking-wide opacity-70">
-                      {isRepair ? "Perbaikan diajukan" : "Menunggu keputusan"}
-                      {item.autoSubmitted ? (
-                        <span className="rounded-full bg-white/70 px-1.5 py-0.5 normal-case tracking-normal">
-                          terkirim otomatis
+/** Dialog berisi daftar tanggal yang menunggu keputusan/perbaikan satu anggota. */
+function PendingDaysDialog({
+  member,
+  items,
+  basePath,
+  waitingListLoaded,
+  onClose,
+}: {
+  member: TeamMemberRow;
+  items: TeamPendingItem[];
+  basePath: string;
+  waitingListLoaded: boolean;
+  onClose: () => void;
+}) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const { datedItems, otherWaiting } = summarizePendingItems(
+    items,
+    waitingListLoaded,
+    member.pendingDays,
+  );
+
+  useEffect(() => {
+    closeRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Tutup rincian hari menunggu"
+        onClick={onClose}
+        className="absolute inset-0 cursor-default bg-slate-900/40"
+      />
+      <FocusTrap active>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Rincian hari menunggu ${member.name}`}
+          className="relative z-10 flex max-h-[80vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+        >
+          <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div>
+              <h2 className="font-bold text-ink">{member.name}</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Hari yang menunggu keputusan atau perbaikan
+              </p>
+            </div>
+            <button
+              ref={closeRef}
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup rincian"
+              className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="flex-1 space-y-2 overflow-y-auto px-5 py-4">
+            {datedItems.length > 0 ? (
+              <ul className="space-y-1.5">
+                {datedItems.map((item) => {
+                  const isRepair = item.kind === "perbaikan";
+                  const itemKey = `${member.id}-${item.kind ?? "menunggu"}-${item.date}`;
+
+                  return (
+                    <li key={itemKey}>
+                      <Link
+                        href={`${basePath}/${member.id}/${item.date}`}
+                        aria-label={isRepair
+                          ? `Buka perbaikan Daily Log ${member.name} ${item.text}`
+                          : `Buka Daily Log ${member.name} ${item.text}`}
+                        className={`group flex items-center gap-2.5 rounded-lg border px-2.5 py-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                          isRepair
+                            ? "border-cyan-200 bg-cyan-50 text-cyan-900 hover:border-cyan-300 hover:bg-cyan-100"
+                            : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                            isRepair ? "bg-cyan-500" : "bg-amber-500"
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-semibold">
+                            {item.text}
+                          </span>
+                          <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-medium uppercase tracking-wide opacity-70">
+                            {isRepair ? "Perbaikan diajukan" : "Menunggu keputusan"}
+                            {item.autoSubmitted ? (
+                              <span className="rounded-full bg-white/70 px-1.5 py-0.5 normal-case tracking-normal">
+                                terkirim otomatis
+                              </span>
+                            ) : null}
+                          </span>
                         </span>
-                      ) : null}
-                    </span>
-                  </span>
-                  <ChevronRight
-                    size={14}
-                    className="shrink-0 opacity-50 transition group-hover:translate-x-0.5 group-hover:opacity-80"
-                    aria-hidden="true"
-                  />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+                        <ChevronRight
+                          size={14}
+                          className="shrink-0 opacity-50 transition group-hover:translate-x-0.5 group-hover:opacity-80"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-sm text-slate-500">
+                Tanggal rincian belum tersedia.
+              </p>
+            )}
 
-      {datedItems.length > 0 && otherWaiting > 0 ? (
-        <p className="text-[11px] text-slate-500">
-          +{otherWaiting} hari lainnya
-        </p>
-      ) : null}
+            {otherWaiting > 0 ? (
+              <p className="text-[11px] text-slate-500">
+                +{otherWaiting} hari lainnya
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </FocusTrap>
     </div>
   );
 }

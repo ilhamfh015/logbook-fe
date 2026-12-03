@@ -70,6 +70,7 @@ describe("TeamDashboard", () => {
     expect(await screen.findByText("Rina Aulia")).toBeInTheDocument();
     expect(screen.getByText("PKL")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Buka Daily Log Rina Aulia" })).toHaveAttribute("href", "/tim/27/2026-11-17");
+    fireEvent.click(screen.getByRole("button", { name: "Lihat rincian hari menunggu Rina Aulia" }));
     expect(screen.getByRole("link", { name: "Buka Daily Log Rina Aulia Sel 17 Nov · 7 j" })).toHaveAttribute(
       "href",
       "/tim/27/2026-11-17",
@@ -232,14 +233,25 @@ describe("TeamDashboard", () => {
     render(<TeamDashboard />);
 
     expect(await screen.findByText("Rina Aulia")).toBeInTheDocument();
-    expect(await screen.findByText("Jum 6 Nov · 8 j")).toBeInTheDocument();
-    expect(screen.getByText("Sen 9 Nov · 7 j 30 m")).toBeInTheDocument();
-    expect(screen.getByText("Sel 24 Nov")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Buka Daily Log Rina Aulia Jum 6 Nov · 8 j" })).toHaveAttribute(
+    expect(screen.queryByText("Jum 6 Nov · 8 j")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Lihat rincian hari menunggu Rina Aulia" }));
+
+    const rinaDialog = screen.getByRole("dialog", { name: "Rincian hari menunggu Rina Aulia" });
+    expect(within(rinaDialog).getByText("Jum 6 Nov · 8 j")).toBeInTheDocument();
+    expect(within(rinaDialog).getByText("Sen 9 Nov · 7 j 30 m")).toBeInTheDocument();
+    expect(within(rinaDialog).getByRole("link", { name: "Buka Daily Log Rina Aulia Jum 6 Nov · 8 j" })).toHaveAttribute(
       "href",
       "/tim/27/2026-11-06",
     );
-    expect(screen.getAllByText("terkirim otomatis")).toHaveLength(1);
+    expect(within(rinaDialog).getByText("terkirim otomatis")).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Rincian hari menunggu Rina Aulia" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Lihat rincian hari menunggu Sari Aulia" }));
+    const sariDialog = screen.getByRole("dialog", { name: "Rincian hari menunggu Sari Aulia" });
+    expect(within(sariDialog).getByText("Sel 24 Nov")).toBeInTheDocument();
+    expect(within(sariDialog).queryByText("terkirim otomatis")).not.toBeInTheDocument();
     expect(screen.getByText("Menunggu keputusan", { selector: "p" }).closest("article")).toHaveTextContent("3 hari");
     expect(mockedGetPendingDays).toHaveBeenCalledWith();
     expect(mockedGetPendingDays).toHaveBeenCalledWith("PERBAIKAN_DIAJUKAN");
@@ -267,7 +279,13 @@ describe("TeamDashboard", () => {
     expect(await screen.findByText("Rina Aulia")).toBeInTheDocument();
     expect(screen.getByText("Daftar hari menunggu belum dapat dimuat.")).toBeInTheDocument();
     expect(screen.getByText("Menunggu keputusan", { selector: "p" }).closest("article")).toHaveTextContent("3 hari");
-    expect(screen.getByText("+2 hari lainnya")).toBeInTheDocument();
+    expect(screen.getByText("3 hari menunggu")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Lihat rincian hari menunggu Rina Aulia" }));
+    const dialog = screen.getByRole("dialog", { name: "Rincian hari menunggu Rina Aulia" });
+    expect(within(dialog).getByRole("link", {
+      name: "Buka Daily Log Rina Aulia Sel 17 Nov · 7 j",
+    })).toHaveAttribute("href", "/tim/27/2026-11-17");
+    expect(within(dialog).getByText("+2 hari lainnya")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -295,20 +313,26 @@ describe("TeamDashboard", () => {
     const row = screen.getByText("Rina Aulia").closest("tr");
     expect(row).not.toBeNull();
     const pendingCell = within(row!).getAllByRole("cell")[3];
-    const dayLinks = within(pendingCell).getAllByRole("link");
+    expect(within(pendingCell).getByText("1 perbaikan")).toBeInTheDocument();
+    expect(within(pendingCell).getByText("1 hari menunggu")).toBeInTheDocument();
+    expect(within(pendingCell).queryByRole("link")).not.toBeInTheDocument();
+
+    fireEvent.click(within(pendingCell).getByRole("button", { name: "Lihat rincian hari menunggu Rina Aulia" }));
+    const dialog = screen.getByRole("dialog", { name: "Rincian hari menunggu Rina Aulia" });
+    const dayLinks = within(dialog).getAllByRole("link");
 
     expect(dayLinks.map((link) => link.getAttribute("href"))).toEqual([
       "/tim/27/2026-11-06",
       "/tim/27/2026-11-09",
     ]);
-    expect(screen.getByRole("link", {
+    expect(within(dialog).getByRole("link", {
       name: "Buka perbaikan Daily Log Rina Aulia Jum 6 Nov · 7 j 30 m",
     })).toHaveClass("bg-cyan-50");
-    expect(screen.getByText("Perbaikan diajukan", { selector: "span" })).toBeInTheDocument();
-    expect(screen.getByRole("link", {
+    expect(within(dialog).getByText("Perbaikan diajukan", { selector: "span" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", {
       name: "Buka Daily Log Rina Aulia Sen 9 Nov · 7 j 30 m",
     })).toHaveClass("bg-slate-50");
-    expect(screen.getAllByText("terkirim otomatis")).toHaveLength(2);
+    expect(within(dialog).getAllByText("terkirim otomatis")).toHaveLength(2);
     expect(screen.getByText("Menunggu keputusan", { selector: "p" }).closest("article"))
       .toHaveTextContent("1 hari");
     expect(screen.getByText("Perbaikan diajukan", { selector: "p" }).closest("article"))
@@ -338,10 +362,12 @@ describe("TeamDashboard", () => {
 
     expect(await screen.findByText("Rina Aulia")).toBeInTheDocument();
     expect(screen.getByText("Daftar perbaikan belum dapat dimuat.")).toBeInTheDocument();
-    expect(screen.getByRole("link", {
+    fireEvent.click(screen.getByRole("button", { name: "Lihat rincian hari menunggu Rina Aulia" }));
+    const dialog = screen.getByRole("dialog", { name: "Rincian hari menunggu Rina Aulia" });
+    expect(within(dialog).getByRole("link", {
       name: "Buka perbaikan Daily Log Rina Aulia Sel 17 Nov · 7 j",
     })).toHaveAttribute("href", "/tim/27/2026-11-17");
-    expect(screen.getByRole("link", {
+    expect(within(dialog).getByRole("link", {
       name: "Buka Daily Log Rina Aulia Sen 9 Nov · 7 j 30 m",
     })).toBeInTheDocument();
     expect(screen.getByText("Perbaikan diajukan", { selector: "p" }).closest("article"))
@@ -373,12 +399,54 @@ describe("TeamDashboard", () => {
     expect(await screen.findByText("Rina Aulia")).toBeInTheDocument();
     expect(screen.getByText("Daftar hari menunggu belum dapat dimuat.")).toBeInTheDocument();
     expect(screen.getByText("3 hari menunggu")).toBeInTheDocument();
-    expect(screen.getByRole("link", {
+    fireEvent.click(screen.getByRole("button", { name: "Lihat rincian hari menunggu Rina Aulia" }));
+    const dialog = screen.getByRole("dialog", { name: "Rincian hari menunggu Rina Aulia" });
+    expect(within(dialog).getByRole("link", {
       name: "Buka perbaikan Daily Log Rina Aulia Jum 6 Nov",
     })).toHaveAttribute("href", "/tim/27/2026-11-06");
     expect(screen.getByText("Menunggu keputusan", { selector: "p" }).closest("article"))
       .toHaveTextContent("3 hari");
     expect(screen.getByText("Perbaikan diajukan", { selector: "p" }).closest("article"))
       .toHaveTextContent("1");
+  });
+
+  it("memfilter anggota berdasarkan nama tanpa membedakan huruf besar-kecil", async () => {
+    mockedGetTeam.mockResolvedValue([
+      ...teamResponse,
+      { ...teamResponse[0], userId: 28, fullName: "Sari Aulia", status: "DRAF", pendingDays: 0 },
+    ]);
+
+    render(<TeamDashboard />);
+
+    await screen.findByText("Rina Aulia");
+    fireEvent.change(screen.getByRole("searchbox", { name: "Cari anggota" }), {
+      target: { value: "sari" },
+    });
+
+    expect(screen.getByText("Sari Aulia")).toBeInTheDocument();
+    expect(screen.queryByText("Rina Aulia")).not.toBeInTheDocument();
+    expect(screen.getByText("Menampilkan 1 dari 2 anggota")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Cari anggota" }), {
+      target: { value: "" },
+    });
+
+    expect(screen.getByText("Rina Aulia")).toBeInTheDocument();
+    expect(screen.getByText("Sari Aulia")).toBeInTheDocument();
+    expect(screen.queryByText(/Menampilkan/)).not.toBeInTheDocument();
+  });
+
+  it("menampilkan keadaan kosong saat pencarian tidak menemukan anggota", async () => {
+    mockedGetTeam.mockResolvedValue(teamResponse);
+
+    render(<TeamDashboard />);
+
+    await screen.findByText("Rina Aulia");
+    fireEvent.change(screen.getByRole("searchbox", { name: "Cari anggota" }), {
+      target: { value: "Budi" },
+    });
+
+    expect(screen.getByText('Tidak ada anggota bernama "Budi".')).toBeInTheDocument();
+    expect(screen.getByText("Menampilkan 0 dari 1 anggota")).toBeInTheDocument();
   });
 });
