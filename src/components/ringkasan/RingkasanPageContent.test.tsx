@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RingkasanPageContent } from "@/components/ringkasan/RingkasanPageContent";
 import { ApiError } from "@/services/apiClient";
 import { summaryService } from "@/services/summaryService";
+import { timesheetService } from "@/services/timesheetService";
 import type { SummaryResponse } from "@/types/summary";
 
 vi.mock("@/components/auth/AuthProvider", () => ({
@@ -19,7 +20,15 @@ vi.mock("@/services/summaryService", () => ({
   },
 }));
 
+vi.mock("@/services/timesheetService", () => ({
+  timesheetService: {
+    exportExcel: vi.fn(),
+  },
+}));
+
 const summaryResponse: SummaryResponse = {
+  startDate: "2026-11-01",
+  endDate: "2026-11-30",
   totalMinutes: 510,
   daysRecorded: 2,
   workdays: 5,
@@ -68,6 +77,12 @@ const summaryResponse: SummaryResponse = {
   shortSummaryDays: [{ date: "2026-11-23", count: 1 }],
 };
 
+const weeklySummaryResponse: SummaryResponse = {
+  ...summaryResponse,
+  startDate: "2026-11-23",
+  endDate: "2026-11-29",
+};
+
 describe("RingkasanPageContent", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -108,6 +123,45 @@ describe("RingkasanPageContent", () => {
     });
   });
 
+  it("mengekspor Excel memakai rentang bulanan yang sama dengan ringkasan", async () => {
+    const user = userEvent.setup();
+    vi.mocked(timesheetService.exportExcel).mockResolvedValue();
+    vi.mocked(summaryService.getSummary)
+      .mockResolvedValueOnce(weeklySummaryResponse)
+      .mockResolvedValueOnce(summaryResponse);
+
+    render(<RingkasanPageContent />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /Export Excel/i }),
+      ).toBeEnabled();
+    });
+    expect(screen.getByText(/23 Nov 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/29 Nov 2026/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Bulanan" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/1 Nov 2026/)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/30 Nov 2026/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /Export Excel/i }),
+      ).toBeEnabled();
+    });
+
+    await user.click(screen.getByRole("button", { name: /Export Excel/i }));
+
+    await waitFor(() => {
+      expect(timesheetService.exportExcel).toHaveBeenCalledWith(
+        "2026-11-01",
+        "2026-11-30",
+      );
+    });
+  });
+
   it("menampilkan pesan galat saat API gagal", async () => {
     vi.mocked(summaryService.getSummary).mockRejectedValue(new ApiError(500, "Server bermasalah"));
 
@@ -118,6 +172,8 @@ describe("RingkasanPageContent", () => {
 
   it("menampilkan keadaan kosong saat tidak ada data", async () => {
     vi.mocked(summaryService.getSummary).mockResolvedValue({
+      startDate: "2026-11-01",
+      endDate: "2026-11-30",
       totalMinutes: 0,
       daysRecorded: 0,
       workdays: 0,

@@ -149,7 +149,18 @@ function readErrorDetails(body: unknown) {
   return { message, field, code, fieldErrors };
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+type PreparedRequest = {
+  method: string;
+  startedAt: number;
+  requestId: string;
+  headers: Headers;
+  callerSignal?: AbortSignal | null;
+  controller?: AbortController;
+  timedOut: () => boolean;
+  clearTimeout: () => void;
+};
+
+function prepareRequest(init?: RequestInit): PreparedRequest {
   const method = init?.method ?? "GET";
   const startedAt = Date.now();
   const requestId = createRequestId();
@@ -182,116 +193,159 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       }, REQUEST_TIMEOUT_MS)
     : undefined;
 
-  let response: Response;
+  return {
+    method,
+    startedAt,
+    requestId,
+    headers,
+    callerSignal,
+    controller,
+    timedOut: () => timedOut,
+    clearTimeout: () => {
+      if (timeout !== undefined) clearTimeout(timeout);
+    },
+  };
+}
+
+async function sendRequest(
+  path: string,
+  init: RequestInit | undefined,
+  prepared: PreparedRequest,
+): Promise<Response> {
   try {
-    response = await fetch(path, {
+    return await fetch(path, {
       ...init,
       credentials: "include",
-      headers,
-      ...(controller ? { signal: controller.signal } : {}),
+      headers: prepared.headers,
+      ...(prepared.controller ? { signal: prepared.controller.signal } : {}),
     });
   } catch (error) {
-    if (timeout !== undefined) clearTimeout(timeout);
-    if (callerSignal != null) throw error;
-
-    if (timedOut) throw createTimeoutError(method, path, startedAt, requestId);
+    if (prepared.callerSignal != null) throw error;
+    if (prepared.timedOut()) {
+      throw createTimeoutError(prepared.method, path, prepared.startedAt, prepared.requestId);
+    }
     const apiError = new ApiError(
       0,
       "Tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba lagi.",
       {},
-      { requestId, kind: "network" },
+      { requestId: prepared.requestId, kind: "network" },
     );
-    logFailure(method, path, 0, "network", undefined, Date.now() - startedAt, requestId, 0);
+    logFailure(
+      prepared.method,
+      path,
+      0,
+      "network",
+      undefined,
+      Date.now() - prepared.startedAt,
+      prepared.requestId,
+      0,
+    );
     throw apiError;
   }
+}
 
+async function throwApiErrorFromResponse(
+  path: string,
+  response: Response,
+  prepared: PreparedRequest,
+  responseRequestId: string,
+): Promise<never> {
+  if (
+    response.status === 401 &&
+    path !== "/api/auth/login" &&
+    typeof window !== "undefined"
+  ) {
+    window.dispatchEvent(new Event("logbook:unauthorized"));
+  }
+
+  let errorBody: unknown;
   try {
-    const responseRequestId = response.headers.get("X-Request-Id") || requestId;
+    errorBody = await response.json();
+  } catch (error) {
+    if (prepared.timedOut()) {
+      throw createTimeoutError(prepared.method, path, prepared.startedAt, responseRequestId);
+    }
+    if (prepared.callerSignal != null && error instanceof Error && error.name === "AbortError") {
+      throw error;
+    }
+    // Use the status-specific message when the error body is not JSON.
+  }
+
+  const details = readErrorDetails(errorBody);
+  if (
+    details.code === "PASSWORD_CHANGE_REQUIRED" &&
+    path !== "/api/auth/change-password" &&
+    typeof window !== "undefined"
+  ) {
+    window.dispatchEvent(new Event("logbook:password-change-required"));
+  }
+
+  logFailure(
+    prepared.method,
+    path,
+    response.status,
+    "http",
+    details.code,
+    Date.now() - prepared.startedAt,
+    responseRequestId,
+    Object.keys(details.fieldErrors).length,
+  );
+
+  throw new ApiError(
+    response.status,
+    details.message || defaultErrorMessage(response.status),
+    details.fieldErrors,
+    {
+      code: details.code,
+      field: details.field,
+      requestId: responseRequestId,
+      kind: "http",
+    },
+  );
+}
+
+function logSuccess(
+  path: string,
+  response: Response,
+  prepared: PreparedRequest,
+  responseRequestId: string,
+) {
+  logger.debug("Permintaan API berhasil", {
+    method: prepared.method,
+    path: stripQuery(path),
+    status: response.status,
+    kind: "http",
+    code: undefined,
+    durationMs: Date.now() - prepared.startedAt,
+    requestId: responseRequestId,
+    fieldErrorCount: 0,
+  });
+}
+
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const prepared = prepareRequest(init);
+  try {
+    const response = await sendRequest(path, init, prepared);
+    const responseRequestId = response.headers.get("X-Request-Id") || prepared.requestId;
 
     if (!response.ok) {
-      if (
-        response.status === 401 &&
-        path !== "/api/auth/login" &&
-        typeof window !== "undefined"
-      ) {
-        window.dispatchEvent(new Event("logbook:unauthorized"));
-      }
-
-      let errorBody: unknown;
-      try {
-        errorBody = await response.json();
-      } catch (error) {
-        if (timedOut) throw createTimeoutError(method, path, startedAt, responseRequestId);
-        if (callerSignal != null && error instanceof Error && error.name === "AbortError") {
-          throw error;
-        }
-        // Use the status-specific message when the error body is not JSON.
-      }
-
-      const details = readErrorDetails(errorBody);
-      if (
-        details.code === "PASSWORD_CHANGE_REQUIRED" &&
-        path !== "/api/auth/change-password" &&
-        typeof window !== "undefined"
-      ) {
-        window.dispatchEvent(new Event("logbook:password-change-required"));
-      }
-
-      const kind = "http";
-      logFailure(
-        method,
-        path,
-        response.status,
-        kind,
-        details.code,
-        Date.now() - startedAt,
-        responseRequestId,
-        Object.keys(details.fieldErrors).length,
-      );
-
-      throw new ApiError(
-        response.status,
-        details.message || defaultErrorMessage(response.status),
-        details.fieldErrors,
-        {
-          code: details.code,
-          field: details.field,
-          requestId: responseRequestId,
-          kind,
-        },
-      );
+      await throwApiErrorFromResponse(path, response, prepared, responseRequestId);
     }
 
     if (response.status === 204) {
-      logger.debug("Permintaan API berhasil", {
-        method,
-        path: stripQuery(path),
-        status: response.status,
-        kind: "http",
-        code: undefined,
-        durationMs: Date.now() - startedAt,
-        requestId: responseRequestId,
-        fieldErrorCount: 0,
-      });
+      logSuccess(path, response, prepared, responseRequestId);
       return undefined as T;
     }
 
     try {
       const result = (await response.json()) as T;
-      logger.debug("Permintaan API berhasil", {
-        method,
-        path: stripQuery(path),
-        status: response.status,
-        kind: "http",
-        code: undefined,
-        durationMs: Date.now() - startedAt,
-        requestId: responseRequestId,
-        fieldErrorCount: 0,
-      });
+      logSuccess(path, response, prepared, responseRequestId);
       return result;
     } catch (error) {
-      if (timedOut) throw createTimeoutError(method, path, startedAt, responseRequestId);
-      if (callerSignal != null && error instanceof Error && error.name === "AbortError") {
+      if (prepared.timedOut()) {
+        throw createTimeoutError(prepared.method, path, prepared.startedAt, responseRequestId);
+      }
+      if (prepared.callerSignal != null && error instanceof Error && error.name === "AbortError") {
         throw error;
       }
       const apiError = new ApiError(
@@ -301,18 +355,62 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
         { requestId: responseRequestId, kind: "parse" },
       );
       logFailure(
-        method,
+        prepared.method,
         path,
         response.status,
         "parse",
         undefined,
-        Date.now() - startedAt,
+        Date.now() - prepared.startedAt,
         responseRequestId,
         0,
       );
       throw apiError;
     }
   } finally {
-    if (timeout !== undefined) clearTimeout(timeout);
+    prepared.clearTimeout();
+  }
+}
+
+export async function apiFetchBlob(path: string, init?: RequestInit): Promise<Blob> {
+  const prepared = prepareRequest(init);
+  try {
+    const response = await sendRequest(path, init, prepared);
+    const responseRequestId = response.headers.get("X-Request-Id") || prepared.requestId;
+
+    if (!response.ok) {
+      await throwApiErrorFromResponse(path, response, prepared, responseRequestId);
+    }
+
+    try {
+      const blob = await response.blob();
+      logSuccess(path, response, prepared, responseRequestId);
+      return blob;
+    } catch (error) {
+      if (prepared.timedOut()) {
+        throw createTimeoutError(prepared.method, path, prepared.startedAt, responseRequestId);
+      }
+      if (prepared.callerSignal != null && error instanceof Error && error.name === "AbortError") {
+        throw error;
+      }
+      const apiError = new ApiError(
+        response.status,
+        "Berkas dari server tidak dapat dibaca. Silakan coba lagi.",
+        {},
+        { requestId: responseRequestId, kind: "parse" },
+      );
+      logFailure(
+        prepared.method,
+        path,
+        response.status,
+        "parse",
+        undefined,
+        Date.now() - prepared.startedAt,
+        responseRequestId,
+        0,
+      );
+      throw apiError;
+    }
+  } finally {
+    prepared.clearTimeout();
   }
 }

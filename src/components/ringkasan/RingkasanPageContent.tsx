@@ -17,6 +17,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { formatClock } from "@/lib/taskTime";
 import { ApiError } from "@/services/apiClient";
 import { summaryService } from "@/services/summaryService";
+import { timesheetService } from "@/services/timesheetService";
 import type {
   SummaryPeriod,
   SummaryResponse,
@@ -98,6 +99,16 @@ function formatShortDate(date: string): string {
   }).format(parsed);
 }
 
+function formatFullDate(date: string): string {
+  const parsed = new Date(`${date}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(parsed);
+}
+
 function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error) return error.message;
@@ -107,7 +118,6 @@ function getErrorMessage(error: unknown): string {
 export function RingkasanPageContent() {
   const { loading: authLoading } = useAuth();
   const initialDate = todayIso();
-  const initialRange = getDefaultRange(initialDate, "WEEK");
 
   const [period, setPeriod] = useState<SummaryPeriod>("WEEK");
   const [date, setDate] = useState<string>(initialDate);
@@ -115,20 +125,18 @@ export function RingkasanPageContent() {
   const [error, setError] = useState("");
   const [summary, setSummary] = useState<SummaryResponse | null>(null);
 
-  // State khusus rentang tanggal export & loading export
-  const [exportStartDate, setExportStartDate] = useState<string>(
-    initialRange.start
-  );
-  const [exportEndDate, setExportEndDate] = useState<string>(initialRange.end);
   const [isExporting, setIsExporting] = useState(false);
 
-  const isRangeInvalid =
-    !exportStartDate || !exportEndDate || exportEndDate < exportStartDate;
+  // Rentang dari respons backend dipakai bersama oleh ringkasan dan export.
+  const fallbackRange = getDefaultRange(date, period);
+  const rangeStart = summary?.startDate ?? fallbackRange.start;
+  const rangeEnd = summary?.endDate ?? fallbackRange.end;
 
   const loadSummary = useCallback(
     async (targetPeriod: SummaryPeriod, targetDate: string) => {
       setLoading(true);
       setError("");
+      setSummary(null);
       try {
         const data = await summaryService.getSummary(
           targetPeriod,
@@ -157,74 +165,15 @@ export function RingkasanPageContent() {
     };
   }, [authLoading, loadSummary, period, date]);
 
-  // Sinkronkan default rentang export saat periode atau tanggal acuan berubah
-  useEffect(() => {
-    const range = getDefaultRange(date, period);
-    setExportStartDate(range.start);
-    setExportEndDate(range.end);
-  }, [period, date]);
-
-  const handleExportStartChange = (nextStart: string) => {
-    setExportStartDate(nextStart);
-    if (exportEndDate && nextStart && exportEndDate < nextStart) {
-      setExportEndDate(nextStart);
-    }
-  };
-
-  // === FUNGSI UNTUK EXPORT EXCEL ===
   const handleExportExcel = async () => {
-    if (isRangeInvalid) {
-      alert("Tanggal akhir export tidak boleh lebih awal dari tanggal mulai.");
-      return;
-    }
+    if (!summary) return;
 
     try {
       setIsExporting(true);
-
-      const backendUrl =
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
-
-      const params = new URLSearchParams({
-        periodStart: exportStartDate,
-        periodEnd: exportEndDate,
-      });
-
-      const response = await fetch(
-        `${backendUrl}/api/timesheets/export?${params.toString()}`,
-        {
-          method: "GET",
-          credentials: "include",
-          headers: {
-            Accept: "*/*",
-          },
-        }
-      );
-
-      if (!response.ok) {
-        const errorData = await response.text();
-        console.error(
-          "Detail Error dari Backend:",
-          errorData || "(respon kosong)"
-        );
-        throw new Error(
-          errorData
-            ? `HTTP error! status: ${response.status} - ${errorData}`
-            : `HTTP error! status: ${response.status}`
-        );
-      }
-
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `Timesheet_${exportStartDate}_${exportEndDate}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
+      await timesheetService.exportExcel(summary.startDate, summary.endDate);
     } catch (err) {
       console.error(err);
-      alert("Gagal export Excel. Cek Console (F12) untuk detail error.");
+      alert(`Gagal export Excel: ${getErrorMessage(err)}`);
     } finally {
       setIsExporting(false);
     }
@@ -270,42 +219,64 @@ export function RingkasanPageContent() {
         </div>
       </header>
 
-      {/* Panel Pilih Rentang Tanggal & Export Excel */}
+      {/* Satu rentang tanggal untuk ringkasan dan export Excel */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
-            <label className="flex flex-col gap-2">
-              <span className="text-sm font-semibold text-slate-700">
-                Tanggal mulai
-              </span>
-              <input
-                type="date"
-                value={exportStartDate}
-                max={exportEndDate || undefined}
-                onChange={(event) => handleExportStartChange(event.target.value)}
-                className="field-control min-h-10 w-full px-3 sm:w-48"
-              />
-            </label>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-slate-700">Periode</p>
+              <div
+                className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1"
+                role="group"
+                aria-label="Pilih periode"
+              >
+                {periodOptions.map((option) => {
+                  const active = option.value === period;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setPeriod(option.value)}
+                      aria-pressed={active}
+                      className={`min-h-9 rounded-md px-4 text-sm font-semibold transition ${
+                        active
+                          ? "bg-white text-brand shadow-sm"
+                          : "text-slate-600 hover:text-slate-800"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             <label className="flex flex-col gap-2">
               <span className="text-sm font-semibold text-slate-700">
-                Tanggal selesai
+                Tanggal acuan
               </span>
               <input
                 type="date"
-                value={exportEndDate}
-                min={exportStartDate || undefined}
-                onChange={(event) => setExportEndDate(event.target.value)}
-                className="field-control min-h-10 w-full px-3 sm:w-48"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+                className="field-control min-h-10 w-full px-3 sm:w-52"
               />
             </label>
           </div>
 
-          <div className="flex flex-col items-stretch sm:items-end">
+          <div className="flex flex-col items-stretch gap-2 sm:items-end">
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-slate-700">
+                Rentang ringkasan &amp; export
+              </p>
+              <p className="text-sm text-slate-600" aria-live="polite">
+                {formatFullDate(rangeStart)} – {formatFullDate(rangeEnd)}
+              </p>
+            </div>
             <button
               type="button"
               onClick={handleExportExcel}
-              disabled={isExporting || loading || isRangeInvalid}
+              disabled={isExporting || loading || !summary}
               className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isExporting ? (
@@ -315,57 +286,12 @@ export function RingkasanPageContent() {
               )}
               Export Excel
             </button>
-            {isRangeInvalid ? (
-              <span className="mt-1.5 text-xs text-red-600">
-                Tanggal selesai harus sama atau setelah tanggal mulai.
-              </span>
-            ) : null}
           </div>
         </div>
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-2">
-            <p className="text-sm font-semibold text-slate-700">Periode</p>
-            <div
-              className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1"
-              role="group"
-              aria-label="Pilih periode"
-            >
-              {periodOptions.map((option) => {
-                const active = option.value === period;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => setPeriod(option.value)}
-                    aria-pressed={active}
-                    className={`min-h-9 rounded-md px-4 text-sm font-semibold transition ${
-                      active
-                        ? "bg-white text-brand shadow-sm"
-                        : "text-slate-600 hover:text-slate-800"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <label className="flex flex-col gap-2">
-            <span className="text-sm font-semibold text-slate-700">
-              Tanggal acuan
-            </span>
-            <input
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              className="field-control min-h-10 w-full px-3 sm:w-52"
-            />
-          </label>
-        </div>
+        <p className="mt-3 text-xs text-slate-500">
+          Rentang ini mengikuti periode dan tanggal acuan. Data ringkasan dan
+          berkas Excel memakai rentang yang sama.
+        </p>
       </section>
 
       {error ? (

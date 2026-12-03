@@ -10,6 +10,8 @@ vi.mock("@/services/apiClient", () => ({
 const mockedFetch = vi.mocked(apiFetch);
 
 const summaryResponse: SummaryResponse = {
+  startDate: "2026-11-01",
+  endDate: "2026-11-30",
   totalMinutes: 480,
   daysRecorded: 5,
   workdays: 5,

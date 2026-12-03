@@ -38,6 +38,9 @@ export type SummaryShortDayItem = {
 };
 
 export type SummaryResponse = {
+  /** Rentang tanggal tunggal yang dipakai ringkasan dan export Excel. */
+  startDate: string;
+  endDate: string;
   totalMinutes: number;
   daysRecorded: number;
   workdays: number;

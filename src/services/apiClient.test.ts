@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { logger } from "@/lib/logger";
-import { ApiError, apiFetch } from "@/services/apiClient";
+import { ApiError, apiFetch, apiFetchBlob } from "@/services/apiClient";
 
 vi.mock("@/lib/logger", () => ({
   logger: {
@@ -208,6 +208,21 @@ describe("apiFetch interceptor", () => {
     expect(debugLog).toHaveBeenCalledTimes(1);
     expect(warnLog).not.toHaveBeenCalled();
     expect(errorLog).not.toHaveBeenCalled();
+  });
+
+  it("mengembalikan Blob untuk respons biner", async () => {
+    const blob = new Blob(["xlsx"]);
+    const binaryResponse = {
+      status: 200,
+      ok: true,
+      headers: new Headers({ "X-Request-Id": "blob-request-id" }),
+      blob: vi.fn().mockResolvedValue(blob),
+    } as unknown as Response;
+    fetchMock.mockResolvedValue(binaryResponse);
+
+    await expect(apiFetchBlob("/api/timesheets/export")).resolves.toBe(blob);
+    expect(binaryResponse.blob).toHaveBeenCalledTimes(1);
+    expect(contextFor("debug")).toMatchObject({ path: "/api/timesheets/export" });
   });
 
   it("dispatches unauthorized except for the login endpoint", async () => {
