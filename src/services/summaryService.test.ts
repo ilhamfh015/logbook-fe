@@ -50,6 +50,19 @@ describe("summaryService.getSummary", () => {
     await expect(summaryService.getSummary("WEEK", "2026-11-24")).resolves.toEqual(summaryResponse);
   });
 
+  it("meminta rekap dengan rentang custom saat diberikan", async () => {
+    mockedFetch.mockResolvedValue(summaryResponse);
+
+    await summaryService.getSummary("WEEK", undefined, {
+      startDate: "2026-11-01",
+      endDate: "2026-11-30",
+    });
+
+    expect(mockedFetch).toHaveBeenCalledWith(
+      "/api/summary?period=WEEK&periodStart=2026-11-01&periodEnd=2026-11-30",
+    );
+  });
+
   it("meneruskan galat API kepada pemanggil", async () => {
     mockedFetch.mockRejectedValue(new Error("ringkasan gagal"));
 

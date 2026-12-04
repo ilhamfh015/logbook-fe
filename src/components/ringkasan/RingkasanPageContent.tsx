@@ -90,15 +90,6 @@ function formatDate(date: string): string {
   }).format(parsed);
 }
 
-function formatShortDate(date: string): string {
-  const parsed = new Date(`${date}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) return date;
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-  }).format(parsed);
-}
-
 function formatFullDate(date: string): string {
   const parsed = new Date(`${date}T00:00:00`);
   if (Number.isNaN(parsed.getTime())) return date;
@@ -106,6 +97,15 @@ function formatFullDate(date: string): string {
     day: "numeric",
     month: "short",
     year: "numeric",
+  }).format(parsed);
+}
+
+function formatShortDate(date: string): string {
+  const parsed = new Date(`${date}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
   }).format(parsed);
 }
 
@@ -119,8 +119,11 @@ export function RingkasanPageContent() {
   const { loading: authLoading } = useAuth();
   const initialDate = todayIso();
 
+  const initialRange = getDefaultRange(initialDate, "WEEK");
   const [period, setPeriod] = useState<SummaryPeriod>("WEEK");
   const [date, setDate] = useState<string>(initialDate);
+  const [startDate, setStartDate] = useState<string>(initialRange.start);
+  const [endDate, setEndDate] = useState<string>(initialRange.end);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [summary, setSummary] = useState<SummaryResponse | null>(null);
@@ -128,19 +131,32 @@ export function RingkasanPageContent() {
   const [isExporting, setIsExporting] = useState(false);
 
   // Rentang dari respons backend dipakai bersama oleh ringkasan dan export.
-  const fallbackRange = getDefaultRange(date, period);
-  const rangeStart = summary?.startDate ?? fallbackRange.start;
-  const rangeEnd = summary?.endDate ?? fallbackRange.end;
+  const rangeStart = summary?.startDate ?? startDate;
+  const rangeEnd = summary?.endDate ?? endDate;
+  const isRangeInvalid = !startDate || !endDate || endDate < startDate;
 
   const loadSummary = useCallback(
-    async (targetPeriod: SummaryPeriod, targetDate: string) => {
+    async (
+      targetPeriod: SummaryPeriod,
+      targetDate: string,
+      targetStartDate: string,
+      targetEndDate: string,
+    ) => {
+      if (!targetStartDate || !targetEndDate || targetEndDate < targetStartDate) {
+        setError("Tanggal akhir tidak boleh lebih awal dari tanggal mulai.");
+        setSummary(null);
+        setLoading(false);
+        return;
+      }
+
       setLoading(true);
       setError("");
       setSummary(null);
       try {
         const data = await summaryService.getSummary(
           targetPeriod,
-          targetDate || undefined
+          targetDate || undefined,
+          { startDate: targetStartDate, endDate: targetEndDate },
         );
         setSummary(data);
       } catch (err) {
@@ -150,7 +166,7 @@ export function RingkasanPageContent() {
         setLoading(false);
       }
     },
-    []
+    [],
   );
 
   useEffect(() => {
@@ -158,19 +174,40 @@ export function RingkasanPageContent() {
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      void loadSummary(period, date);
+      void loadSummary(period, date, startDate, endDate);
     });
     return () => {
       cancelled = true;
     };
-  }, [authLoading, loadSummary, period, date]);
+  }, [authLoading, loadSummary, period, date, startDate, endDate]);
+
+  const handlePeriodChange = (nextPeriod: SummaryPeriod) => {
+    const range = getDefaultRange(date, nextPeriod);
+    setPeriod(nextPeriod);
+    setStartDate(range.start);
+    setEndDate(range.end);
+  };
+
+  const handleDateChange = (nextDate: string) => {
+    const range = getDefaultRange(nextDate, period);
+    setDate(nextDate);
+    setStartDate(range.start);
+    setEndDate(range.end);
+  };
+
+  const handleStartDateChange = (nextStart: string) => {
+    setStartDate(nextStart);
+    if (endDate && nextStart && endDate < nextStart) {
+      setEndDate(nextStart);
+    }
+  };
 
   const handleExportExcel = async () => {
     if (!summary) return;
 
     try {
       setIsExporting(true);
-      await timesheetService.exportExcel(summary.startDate, summary.endDate);
+      await timesheetService.exportExcel(rangeStart, rangeEnd);
     } catch (err) {
       console.error(err);
       alert(`Gagal export Excel: ${getErrorMessage(err)}`);
@@ -205,8 +242,8 @@ export function RingkasanPageContent() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => void loadSummary(period, date)}
-            disabled={loading}
+            onClick={() => void loadSummary(period, date, startDate, endDate)}
+            disabled={loading || isRangeInvalid}
             className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
           >
             {loading ? (
@@ -236,7 +273,7 @@ export function RingkasanPageContent() {
                     <button
                       key={option.value}
                       type="button"
-                      onClick={() => setPeriod(option.value)}
+                      onClick={() => handlePeriodChange(option.value)}
                       aria-pressed={active}
                       className={`min-h-9 rounded-md px-4 text-sm font-semibold transition ${
                         active
@@ -258,14 +295,42 @@ export function RingkasanPageContent() {
               <input
                 type="date"
                 value={date}
-                onChange={(event) => setDate(event.target.value)}
+                onChange={(event) => handleDateChange(event.target.value)}
                 className="field-control min-h-10 w-full px-3 sm:w-52"
               />
             </label>
           </div>
 
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+            <label className="flex flex-col gap-2">
+              <span className="text-sm font-semibold text-slate-700">
+                Tanggal mulai
+              </span>
+              <input
+                type="date"
+                value={startDate}
+                max={endDate || undefined}
+                onChange={(event) => handleStartDateChange(event.target.value)}
+                className="field-control min-h-10 w-full px-3 sm:w-48"
+              />
+            </label>
+
+            <label className="flex flex-col gap-2">
+              <span className="text-sm font-semibold text-slate-700">
+                Tanggal selesai
+              </span>
+              <input
+                type="date"
+                value={endDate}
+                min={startDate || undefined}
+                onChange={(event) => setEndDate(event.target.value)}
+                className="field-control min-h-10 w-full px-3 sm:w-48"
+              />
+            </label>
+          </div>
+
           <div className="flex flex-col items-stretch gap-2 sm:items-end">
-            <div className="space-y-1">
+            <div className="space-y-1 sm:text-right">
               <p className="text-sm font-semibold text-slate-700">
                 Rentang ringkasan &amp; export
               </p>
@@ -276,7 +341,7 @@ export function RingkasanPageContent() {
             <button
               type="button"
               onClick={handleExportExcel}
-              disabled={isExporting || loading || !summary}
+              disabled={isExporting || loading || !summary || isRangeInvalid}
               className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isExporting ? (
@@ -288,10 +353,16 @@ export function RingkasanPageContent() {
             </button>
           </div>
         </div>
-        <p className="mt-3 text-xs text-slate-500">
-          Rentang ini mengikuti periode dan tanggal acuan. Data ringkasan dan
-          berkas Excel memakai rentang yang sama.
-        </p>
+        {isRangeInvalid ? (
+          <p className="mt-3 text-xs text-red-600">
+            Tanggal selesai harus sama atau setelah tanggal mulai.
+          </p>
+        ) : (
+          <p className="mt-3 text-xs text-slate-500">
+            Tombol Mingguan/Bulanan dan tanggal acuan mengisi rentang otomatis.
+            Rentang yang dipilih dipakai bersama oleh ringkasan dan berkas Excel.
+          </p>
+        )}
       </section>
 
       {error ? (

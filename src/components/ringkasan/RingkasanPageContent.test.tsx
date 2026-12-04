@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RingkasanPageContent } from "@/components/ringkasan/RingkasanPageContent";
@@ -119,6 +119,31 @@ describe("RingkasanPageContent", () => {
       expect(summaryService.getSummary).toHaveBeenLastCalledWith(
         "MONTH",
         expect.any(String),
+        {
+          startDate: expect.stringMatching(/^\d{4}-\d{2}-01$/),
+          endDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        },
+      );
+    });
+  });
+
+  it("memuat ulang ringkasan memakai rentang tanggal kustom", async () => {
+    render(<RingkasanPageContent />);
+
+    await screen.findByText("Ringkasanku");
+
+    fireEvent.change(screen.getByLabelText("Tanggal mulai"), {
+      target: { value: "2026-11-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Tanggal selesai"), {
+      target: { value: "2026-11-30" },
+    });
+
+    await waitFor(() => {
+      expect(summaryService.getSummary).toHaveBeenLastCalledWith(
+        "WEEK",
+        expect.any(String),
+        { startDate: "2026-11-01", endDate: "2026-11-30" },
       );
     });
   });
