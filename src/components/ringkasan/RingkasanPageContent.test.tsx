@@ -127,10 +127,26 @@ describe("RingkasanPageContent", () => {
     });
   });
 
-  it("memuat ulang ringkasan memakai rentang tanggal kustom", async () => {
+  it("menyembunyikan input tanggal kustom sampai opsinya dipilih", async () => {
+    const user = userEvent.setup();
     render(<RingkasanPageContent />);
 
     await screen.findByText("Ringkasanku");
+    expect(screen.queryByLabelText("Tanggal mulai")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Tanggal selesai")).not.toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Gunakan rentang kustom"));
+
+    expect(screen.getByLabelText("Tanggal mulai")).toBeInTheDocument();
+    expect(screen.getByLabelText("Tanggal selesai")).toBeInTheDocument();
+  });
+
+  it("memuat ulang ringkasan memakai rentang tanggal kustom", async () => {
+    const user = userEvent.setup();
+    render(<RingkasanPageContent />);
+
+    await screen.findByText("Ringkasanku");
+    await user.click(screen.getByLabelText("Gunakan rentang kustom"));
 
     fireEvent.change(screen.getByLabelText("Tanggal mulai"), {
       target: { value: "2026-11-01" },

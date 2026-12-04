@@ -124,16 +124,24 @@ export function RingkasanPageContent() {
   const [date, setDate] = useState<string>(initialDate);
   const [startDate, setStartDate] = useState<string>(initialRange.start);
   const [endDate, setEndDate] = useState<string>(initialRange.end);
+  const [useCustomRange, setUseCustomRange] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [summary, setSummary] = useState<SummaryResponse | null>(null);
 
   const [isExporting, setIsExporting] = useState(false);
 
+  // Rentang preset mengikuti periode dan tanggal acuan. Input kustom hanya
+  // dipakai saat pengguna mengaktifkan opsi rentang kustom.
+  const presetRange = getDefaultRange(date, period);
+  const effectiveStart = useCustomRange ? startDate : presetRange.start;
+  const effectiveEnd = useCustomRange ? endDate : presetRange.end;
+
   // Rentang dari respons backend dipakai bersama oleh ringkasan dan export.
-  const rangeStart = summary?.startDate ?? startDate;
-  const rangeEnd = summary?.endDate ?? endDate;
-  const isRangeInvalid = !startDate || !endDate || endDate < startDate;
+  const rangeStart = summary?.startDate ?? effectiveStart;
+  const rangeEnd = summary?.endDate ?? effectiveEnd;
+  const isRangeInvalid =
+    !effectiveStart || !effectiveEnd || effectiveEnd < effectiveStart;
 
   const loadSummary = useCallback(
     async (
@@ -174,25 +182,29 @@ export function RingkasanPageContent() {
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      void loadSummary(period, date, startDate, endDate);
+      void loadSummary(period, date, effectiveStart, effectiveEnd);
     });
     return () => {
       cancelled = true;
     };
-  }, [authLoading, loadSummary, period, date, startDate, endDate]);
+  }, [authLoading, loadSummary, period, date, effectiveStart, effectiveEnd]);
 
   const handlePeriodChange = (nextPeriod: SummaryPeriod) => {
-    const range = getDefaultRange(date, nextPeriod);
     setPeriod(nextPeriod);
-    setStartDate(range.start);
-    setEndDate(range.end);
+    setUseCustomRange(false);
   };
 
   const handleDateChange = (nextDate: string) => {
-    const range = getDefaultRange(nextDate, period);
     setDate(nextDate);
-    setStartDate(range.start);
-    setEndDate(range.end);
+    setUseCustomRange(false);
+  };
+
+  const handleCustomRangeToggle = (checked: boolean) => {
+    if (checked) {
+      setStartDate(presetRange.start);
+      setEndDate(presetRange.end);
+    }
+    setUseCustomRange(checked);
   };
 
   const handleStartDateChange = (nextStart: string) => {
@@ -242,7 +254,9 @@ export function RingkasanPageContent() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => void loadSummary(period, date, startDate, endDate)}
+            onClick={() =>
+              void loadSummary(period, date, effectiveStart, effectiveEnd)
+            }
             disabled={loading || isRangeInvalid}
             className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
           >
@@ -301,32 +315,46 @@ export function RingkasanPageContent() {
             </label>
           </div>
 
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-            <label className="flex flex-col gap-2">
-              <span className="text-sm font-semibold text-slate-700">
-                Tanggal mulai
-              </span>
+          <div className="flex flex-col gap-3">
+            <label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700">
               <input
-                type="date"
-                value={startDate}
-                max={endDate || undefined}
-                onChange={(event) => handleStartDateChange(event.target.value)}
-                className="field-control min-h-10 w-full px-3 sm:w-48"
+                type="checkbox"
+                checked={useCustomRange}
+                onChange={(event) => handleCustomRangeToggle(event.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               />
+              Gunakan rentang kustom
             </label>
 
-            <label className="flex flex-col gap-2">
-              <span className="text-sm font-semibold text-slate-700">
-                Tanggal selesai
-              </span>
-              <input
-                type="date"
-                value={endDate}
-                min={startDate || undefined}
-                onChange={(event) => setEndDate(event.target.value)}
-                className="field-control min-h-10 w-full px-3 sm:w-48"
-              />
-            </label>
+            {useCustomRange ? (
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+                <label className="flex flex-col gap-2">
+                  <span className="text-sm font-semibold text-slate-700">
+                    Tanggal mulai
+                  </span>
+                  <input
+                    type="date"
+                    value={startDate}
+                    max={endDate || undefined}
+                    onChange={(event) => handleStartDateChange(event.target.value)}
+                    className="field-control min-h-10 w-full px-3 sm:w-48"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-2">
+                  <span className="text-sm font-semibold text-slate-700">
+                    Tanggal selesai
+                  </span>
+                  <input
+                    type="date"
+                    value={endDate}
+                    min={startDate || undefined}
+                    onChange={(event) => setEndDate(event.target.value)}
+                    className="field-control min-h-10 w-full px-3 sm:w-48"
+                  />
+                </label>
+              </div>
+            ) : null}
           </div>
 
           <div className="flex flex-col items-stretch gap-2 sm:items-end">
@@ -359,8 +387,10 @@ export function RingkasanPageContent() {
           </p>
         ) : (
           <p className="mt-3 text-xs text-slate-500">
-            Tombol Mingguan/Bulanan dan tanggal acuan mengisi rentang otomatis.
-            Rentang yang dipilih dipakai bersama oleh ringkasan dan berkas Excel.
+            Mingguan/Bulanan dan tanggal acuan mengisi rentang otomatis. Centang{" "}
+            <span className="font-semibold">Gunakan rentang kustom</span> untuk
+            memilih tanggal mulai dan selesai sendiri. Rentang yang dipakai selalu
+            sama untuk ringkasan dan berkas Excel.
           </p>
         )}
       </section>
