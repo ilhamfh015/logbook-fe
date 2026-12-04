@@ -7,24 +7,38 @@ import { AppHeader } from "@/components/layout/AppHeader";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { RolePageGuard } from "@/components/auth/RolePageGuard";
 import { ImportResult } from "@/components/admin/ImportResult";
+import { ImportValidationIssues } from "@/components/admin/ImportValidationIssues";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { useToast } from "@/components/shared/ToastProvider";
+import {
+  formatUserImportIssue,
+  validateUserImportCsv,
+  type UserImportIssue,
+} from "@/lib/csvUserImport";
 import { ApiError } from "@/services/apiClient";
 import {
   adminService,
   type AdminImportResponse,
 } from "@/services/adminService";
 
+const MAX_IMPORT_FILE_SIZE = 5 * 1024 * 1024;
+
 export default function PenggunaPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
+  const { user } = useAuth();
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isImporting, setIsImporting] = useState(false);
+  const [validationIssues, setValidationIssues] = useState<UserImportIssue[]>(
+    [],
+  );
   const [importResult, setImportResult] = useState<AdminImportResponse | null>(
     null,
   );
 
   const resetResult = () => {
+    setValidationIssues([]);
     setImportResult(null);
   };
 
@@ -37,6 +51,14 @@ export default function PenggunaPage() {
       setSelectedFile(null);
       resetResult();
       toast.error("File harus berformat CSV.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > MAX_IMPORT_FILE_SIZE) {
+      setSelectedFile(null);
+      resetResult();
+      toast.error("Ukuran file CSV maksimal 5MB.");
       event.target.value = "";
       return;
     }
@@ -64,6 +86,28 @@ export default function PenggunaPage() {
 
     setIsImporting(true);
     try {
+      let content: string;
+      try {
+        content = await selectedFile.text();
+      } catch {
+        toast.error("File CSV tidak dapat dibaca. Pilih ulang filenya.");
+        return;
+      }
+
+      const { issues } = validateUserImportCsv(content, {
+        currentUserEmail: user?.email,
+      });
+
+      if (issues.length > 0) {
+        setValidationIssues(issues);
+        toast.error(
+          issues.length === 1
+            ? formatUserImportIssue(issues[0])
+            : `${formatUserImportIssue(issues[0])} (+${issues.length - 1} masalah lain)`,
+        );
+        return;
+      }
+
       const result = await adminService.importUsers(selectedFile);
       setSelectedFile(null);
       if (fileInputRef.current) {
@@ -143,7 +187,8 @@ export default function PenggunaPage() {
               </div>
 
               <p className="mt-1 text-sm text-slate-500">
-                Unggah file CSV untuk menambahkan atau memperbarui data pengguna secara massal.
+                Unggah file CSV untuk menambahkan atau memperbarui data pengguna secara massal. File
+                diperiksa di browser terlebih dahulu sebelum dikirim ke server.
               </p>
 
               <div className="mt-4 rounded-lg border border-slate-100 bg-slate-50 p-4">
@@ -153,6 +198,10 @@ export default function PenggunaPage() {
                 <code className="mt-2 block rounded bg-white px-3 py-2 text-xs text-slate-600 border border-slate-200">
                   email, nama, jenis, email_atasan, admin, password
                 </code>
+                <p className="mt-2 text-xs text-slate-500">
+                  Email harus valid, password sementara minimal 6 karakter, kolom admin berisi
+                  true/false, dan satu email hanya boleh muncul sekali dalam file.
+                </p>
               </div>
 
               <div className="mt-8 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 py-12 text-center">
@@ -195,6 +244,8 @@ export default function PenggunaPage() {
                 </button>
               </div>
             </div>
+
+            <ImportValidationIssues issues={validationIssues} />
 
             {importResult ? (
               <ImportResult
