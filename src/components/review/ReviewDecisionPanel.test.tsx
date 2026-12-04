@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReviewDecisionPanel } from "@/components/review/ReviewDecisionPanel";
+import { renderWithToast } from "@/test/renderWithToast";
 import { ApiError } from "@/services/apiClient";
 import { approveCorrection, approveDailyLog, rejectDailyLog } from "@/services/reviewService";
 import type { AuthUser } from "@/types/auth";
@@ -54,7 +55,7 @@ function makeUser(): AuthUser {
 function renderPanel(currentLog = log) {
   const onUpdated = vi.fn();
   const onReload = vi.fn();
-  render(<ReviewDecisionPanel log={currentLog} onUpdated={onUpdated} onReload={onReload} />);
+  renderWithToast(<ReviewDecisionPanel log={currentLog} onUpdated={onUpdated} onReload={onReload} />);
   return { onUpdated, onReload };
 }
 

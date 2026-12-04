@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminDailyLogPage } from "@/components/admin/AdminDailyLogPage";
+import { renderWithToast } from "@/test/renderWithToast";
 import { ApiError } from "@/services/apiClient";
 import { adminService } from "@/services/adminService";
 import type {
@@ -129,7 +130,7 @@ describe("AdminDailyLogPage", () => {
   });
 
   it("menampilkan daftar dan label status dari API", async () => {
-    render(<AdminDailyLogPage />);
+    renderWithToast(<AdminDailyLogPage />);
 
     const table = await screen.findByRole("table");
     expect(await within(table).findByText("Rina Talent")).toBeInTheDocument();
@@ -144,7 +145,7 @@ describe("AdminDailyLogPage", () => {
 
   it("mengirim filter tanggal, talent, dan status ke API", async () => {
     const user = userEvent.setup();
-    render(<AdminDailyLogPage />);
+    renderWithToast(<AdminDailyLogPage />);
 
     const table = await screen.findByRole("table");
     await within(table).findByText("Rina Talent");
@@ -166,7 +167,7 @@ describe("AdminDailyLogPage", () => {
 
   it("menyetujui Daily Log berstatus Menunggu", async () => {
     const user = userEvent.setup();
-    render(<AdminDailyLogPage />);
+    renderWithToast(<AdminDailyLogPage />);
 
     await user.click(
       await screen.findByRole("button", {
@@ -191,7 +192,7 @@ describe("AdminDailyLogPage", () => {
 
   it("mewajibkan alasan sebelum menolak Daily Log", async () => {
     const user = userEvent.setup();
-    render(<AdminDailyLogPage />);
+    renderWithToast(<AdminDailyLogPage />);
 
     await user.click(
       await screen.findByRole("button", { name: /Tolak Daily Log Rina Talent/ }),
@@ -229,7 +230,7 @@ describe("AdminDailyLogPage", () => {
 
   it("menyetujui revisi Daily Log berstatus Perbaikan diajukan", async () => {
     const user = userEvent.setup();
-    render(<AdminDailyLogPage />);
+    renderWithToast(<AdminDailyLogPage />);
 
     await user.click(
       await screen.findByRole("button", {
@@ -258,7 +259,7 @@ describe("AdminDailyLogPage", () => {
     vi.mocked(adminService.getAdminDailyLogs).mockRejectedValue(
       new ApiError(500, "Server sedang sibuk."),
     );
-    render(<AdminDailyLogPage />);
+    renderWithToast(<AdminDailyLogPage />);
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Server sedang sibuk.");
@@ -269,7 +270,7 @@ describe("AdminDailyLogPage", () => {
 
   it("menampilkan detail Daily Log talent secara hanya baca", async () => {
     const user = userEvent.setup();
-    render(<AdminDailyLogPage />);
+    renderWithToast(<AdminDailyLogPage />);
 
     await user.click(
       await screen.findByRole("button", {
@@ -301,7 +302,7 @@ describe("AdminDailyLogPage", () => {
       new ApiError(403, "Anda tidak memiliki akses."),
     );
     const user = userEvent.setup();
-    render(<AdminDailyLogPage />);
+    renderWithToast(<AdminDailyLogPage />);
 
     await user.click(
       await screen.findByRole("button", {

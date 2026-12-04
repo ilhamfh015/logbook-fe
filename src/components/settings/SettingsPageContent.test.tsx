@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SettingsPageContent } from "@/components/settings/SettingsPageContent";
 import { settingsService, type UserSettingsApi } from "@/services/settingsService";
+import { renderWithToast } from "@/test/renderWithToast";
 
 vi.mock("@/components/auth/AuthProvider", () => ({
   useAuth: () => ({
@@ -35,7 +36,7 @@ describe("SettingsPageContent", () => {
   });
 
   it("menampilkan pengaturan yang dimuat dari API", async () => {
-    render(<SettingsPageContent />);
+    renderWithToast(<SettingsPageContent />);
 
     await waitFor(() => {
       expect(screen.getByLabelText("Jam mulai")).toHaveValue("08:00");
@@ -47,7 +48,7 @@ describe("SettingsPageContent", () => {
 
   it("menyimpan jam kerja dan status panduan melalui PUT", async () => {
     const user = userEvent.setup();
-    render(<SettingsPageContent />);
+    renderWithToast(<SettingsPageContent />);
 
     await waitFor(() => expect(screen.getByLabelText("Jam mulai")).toHaveValue("08:00"));
 
@@ -68,7 +69,7 @@ describe("SettingsPageContent", () => {
 
   it("menyimpan shift malam yang melewati tengah malam", async () => {
     const user = userEvent.setup();
-    render(<SettingsPageContent />);
+    renderWithToast(<SettingsPageContent />);
 
     await waitFor(() => expect(screen.getByLabelText("Jam mulai")).toHaveValue("08:00"));
 
@@ -89,14 +90,14 @@ describe("SettingsPageContent", () => {
   });
 
   it("tidak menampilkan catatan shift malam untuk jam kerja normal", async () => {
-    render(<SettingsPageContent />);
+    renderWithToast(<SettingsPageContent />);
 
     await waitFor(() => expect(screen.getByLabelText("Jam mulai")).toHaveValue("08:00"));
     expect(screen.queryByText(/Shift malam terdeteksi/)).not.toBeInTheDocument();
   });
 
   it("menampilkan catatan untuk shift malam", async () => {
-    render(<SettingsPageContent />);
+    renderWithToast(<SettingsPageContent />);
 
     await waitFor(() => expect(screen.getByLabelText("Jam mulai")).toHaveValue("08:00"));
     fireEvent.change(screen.getByLabelText("Jam mulai"), { target: { value: "22:00" } });

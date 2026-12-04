@@ -14,6 +14,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { useToast } from "@/components/shared/ToastProvider";
 import { formatClock } from "@/lib/taskTime";
 import { ApiError } from "@/services/apiClient";
 import { summaryService } from "@/services/summaryService";
@@ -117,6 +118,7 @@ function getErrorMessage(error: unknown): string {
 
 export function RingkasanPageContent() {
   const { loading: authLoading } = useAuth();
+  const toast = useToast();
   const initialDate = todayIso();
 
   const initialRange = getDefaultRange(initialDate, "WEEK");
@@ -220,9 +222,10 @@ export function RingkasanPageContent() {
     try {
       setIsExporting(true);
       await timesheetService.exportExcel(rangeStart, rangeEnd);
+      toast.success("Berkas Excel berhasil diunduh.");
     } catch (err) {
       console.error(err);
-      alert(`Gagal export Excel: ${getErrorMessage(err)}`);
+      toast.error(`Gagal export Excel: ${getErrorMessage(err)}`);
     } finally {
       setIsExporting(false);
     }

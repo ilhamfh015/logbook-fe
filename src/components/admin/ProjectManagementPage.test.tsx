@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectManagementPage } from "@/components/admin/ProjectManagementPage";
+import { renderWithToast } from "@/test/renderWithToast";
 import { ApiError } from "@/services/apiClient";
 import {
   projectManagementService,
@@ -69,7 +70,7 @@ describe("ProjectManagementPage", () => {
 
   it("menampilkan proyek dan pilihan proyek yang dapat dicari", async () => {
     const user = userEvent.setup();
-    render(<ProjectManagementPage audience="admin" />);
+    renderWithToast(<ProjectManagementPage audience="admin" />);
 
     expect(await screen.findByText("Mobile Banking")).toBeInTheDocument();
     expect(
@@ -91,7 +92,7 @@ describe("ProjectManagementPage", () => {
 
   it("menyaring daftar client pada dropdown", async () => {
     const user = userEvent.setup();
-    render(<ProjectManagementPage audience="admin" />);
+    renderWithToast(<ProjectManagementPage audience="admin" />);
     await screen.findByText("Mobile Banking");
 
     await chooseOption(user, "Proyek", "+ Buat proyek baru");
@@ -111,7 +112,7 @@ describe("ProjectManagementPage", () => {
 
   it("membuat proyek baru dengan client existing", async () => {
     const user = userEvent.setup();
-    render(<ProjectManagementPage audience="admin" />);
+    renderWithToast(<ProjectManagementPage audience="admin" />);
     await screen.findByText("Mobile Banking");
 
     await chooseOption(user, "Proyek", "+ Buat proyek baru");
@@ -139,7 +140,7 @@ describe("ProjectManagementPage", () => {
 
   it("membuat proyek baru dengan client baru", async () => {
     const user = userEvent.setup();
-    render(<ProjectManagementPage audience="atasan" />);
+    renderWithToast(<ProjectManagementPage audience="atasan" />);
     await screen.findByText("Mobile Banking");
 
     await chooseOption(user, "Proyek", "+ Buat proyek baru");
@@ -169,7 +170,7 @@ describe("ProjectManagementPage", () => {
 
   it("menugaskan proyek existing ke talent yang dipilih", async () => {
     const user = userEvent.setup();
-    render(<ProjectManagementPage audience="atasan" />);
+    renderWithToast(<ProjectManagementPage audience="atasan" />);
     await screen.findByText("Mobile Banking");
 
     await chooseOption(user, "Proyek", "Mobile Banking — Bank XYZ");
@@ -184,7 +185,7 @@ describe("ProjectManagementPage", () => {
 
   it("menolak submit bila talent belum dipilih", async () => {
     const user = userEvent.setup();
-    render(<ProjectManagementPage audience="admin" />);
+    renderWithToast(<ProjectManagementPage audience="admin" />);
     await screen.findByText("Mobile Banking");
 
     await chooseOption(user, "Proyek", "Mobile Banking — Bank XYZ");
@@ -198,7 +199,7 @@ describe("ProjectManagementPage", () => {
 
   it("menghapus proyek setelah dikonfirmasi", async () => {
     const user = userEvent.setup();
-    render(<ProjectManagementPage audience="admin" />);
+    renderWithToast(<ProjectManagementPage audience="admin" />);
     await screen.findByText("Mobile Banking");
 
     await user.click(
@@ -223,7 +224,7 @@ describe("ProjectManagementPage", () => {
     vi.mocked(projectManagementService.deleteProject).mockRejectedValueOnce(
       new ApiError(403, "Hanya admin yang dapat menghapus proyek"),
     );
-    render(<ProjectManagementPage audience="admin" />);
+    renderWithToast(<ProjectManagementPage audience="admin" />);
     await screen.findByText("Mobile Banking");
 
     await user.click(
@@ -238,7 +239,7 @@ describe("ProjectManagementPage", () => {
   });
 
   it("tidak menampilkan hapus proyek global untuk atasan", async () => {
-    render(<ProjectManagementPage audience="atasan" />);
+    renderWithToast(<ProjectManagementPage audience="atasan" />);
     await screen.findByText("Mobile Banking");
 
     expect(projectManagementService.getProjects).toHaveBeenCalledWith("atasan");
@@ -254,7 +255,7 @@ describe("ProjectManagementPage", () => {
 
   it("menghapus proyek dari talent tertentu setelah dikonfirmasi", async () => {
     const user = userEvent.setup();
-    render(<ProjectManagementPage audience="admin" />);
+    renderWithToast(<ProjectManagementPage audience="admin" />);
     await screen.findByText("Mobile Banking");
 
     await user.click(
@@ -285,7 +286,7 @@ describe("ProjectManagementPage", () => {
     vi.mocked(projectManagementService.unassignTalent).mockRejectedValueOnce(
       new ApiError(403, "Tidak memiliki akses ke talent ini"),
     );
-    render(<ProjectManagementPage audience="atasan" />);
+    renderWithToast(<ProjectManagementPage audience="atasan" />);
     await screen.findByText("Mobile Banking");
 
     await user.click(

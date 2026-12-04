@@ -13,6 +13,7 @@ import { CheckCircle2, Eye, LoaderCircle, RotateCcw, Search } from "lucide-react
 import { AdminDailyLogDetail } from "@/components/admin/AdminDailyLogDetail";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Dialog } from "@/components/shared/Dialog";
+import { useToast } from "@/components/shared/ToastProvider";
 import { statusFromCode } from "@/lib/reviewMapper";
 import {
   REJECTION_REASON_MAX,
@@ -93,6 +94,7 @@ const fieldClass =
 
 export function AdminDailyLogPage() {
   const { user, loading: authLoading } = useAuth();
+  const toast = useToast();
   const isAdmin = user?.roles.includes("ADMIN") ?? false;
 
   const [logs, setLogs] = useState<AdminDailyLogDto[]>([]);
@@ -101,7 +103,6 @@ export function AdminDailyLogPage() {
   const [appliedFilters, setAppliedFilters] = useState<AdminDailyLogFilters>({});
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState("");
-  const [notice, setNotice] = useState("");
   const [decisionTarget, setDecisionTarget] = useState<DecisionTarget | null>(null);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState("");
@@ -161,7 +162,6 @@ export function AdminDailyLogPage() {
     event.preventDefault();
     setLoading(true);
     setPageError("");
-    setNotice("");
     setAppliedFilters({
       date: filters.date.trim() || undefined,
       userId: filters.userId.trim() || undefined,
@@ -172,14 +172,12 @@ export function AdminDailyLogPage() {
   const handleResetFilters = () => {
     setLoading(true);
     setPageError("");
-    setNotice("");
     setFilters(EMPTY_FILTERS);
     setAppliedFilters({});
   };
 
   const openDecision = (log: AdminDailyLogDto, action: AdminDailyLogDecision) => {
     if (typeof log.id !== "number") return;
-    setNotice("");
     setPageError("");
     setReason("");
     setReasonError("");
@@ -215,11 +213,11 @@ export function AdminDailyLogPage() {
       setDecisionTarget(null);
       setReason("");
       setReasonError("");
-      setNotice(DECISION_NOTICES[target.action]);
+      toast.success(DECISION_NOTICES[target.action]);
       setLoading(true);
       await fetchData(appliedFilters);
     } catch (error) {
-      setPageError(getErrorMessage(error, DECISION_ERROR));
+      toast.error(getErrorMessage(error, DECISION_ERROR));
     } finally {
       setSaving(false);
     }
@@ -318,15 +316,6 @@ export function AdminDailyLogPage() {
           >
             Coba lagi
           </button>
-        </div>
-      ) : null}
-
-      {notice ? (
-        <div
-          role="status"
-          className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-        >
-          {notice}
         </div>
       ) : null}
 

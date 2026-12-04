@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Clock3, Info, LoaderCircle, Save } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { useToast } from "@/components/shared/ToastProvider";
 import { toMinutes } from "@/lib/taskTime";
 import { ApiError } from "@/services/apiClient";
 import { settingsService, type UserSettingsApi } from "@/services/settingsService";
@@ -14,10 +15,10 @@ const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function SettingsPageContent() {
   const { loading: authLoading } = useAuth();
+  const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [pageError, setPageError] = useState("");
-  const [notice, setNotice] = useState("");
   const [workStart, setWorkStart] = useState("08:00");
   const [workEnd, setWorkEnd] = useState("17:00");
   const [onboarded, setOnboarded] = useState(false);
@@ -33,7 +34,6 @@ export function SettingsPageContent() {
   const loadSettings = useCallback(async () => {
     setLoading(true);
     setPageError("");
-    setNotice("");
     try {
       applySettings(await settingsService.getSettings());
     } catch (error) {
@@ -52,7 +52,6 @@ export function SettingsPageContent() {
         if (!active) return;
         applySettings(settings);
         setPageError("");
-        setNotice("");
       })
       .catch((error: unknown) => {
         if (active) setPageError(getErrorMessage(error));
@@ -66,9 +65,8 @@ export function SettingsPageContent() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setNotice("");
     if (!timePattern.test(workStart) || !timePattern.test(workEnd)) {
-      setPageError("Jam kerja harus menggunakan format HH:mm yang valid.");
+      toast.error("Jam kerja harus menggunakan format HH:mm yang valid.");
       return;
     }
 
@@ -77,9 +75,9 @@ export function SettingsPageContent() {
     try {
       const updated = await settingsService.updateSettings({ workStart, workEnd, onboarded });
       applySettings(updated);
-      setNotice("Pengaturan berhasil disimpan.");
+      toast.success("Pengaturan berhasil disimpan.");
     } catch (error) {
-      setPageError(getErrorMessage(error));
+      toast.error(getSaveErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -127,11 +125,6 @@ export function SettingsPageContent() {
             Coba lagi
           </button>
         </div>
-      ) : null}
-      {notice ? (
-        <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-          {notice}
-        </p>
       ) : null}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -277,4 +270,9 @@ function formatActiveDate(value: string | null): string {
 function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   return "Pengaturan belum dapat dimuat. Periksa koneksi lalu coba lagi.";
+}
+
+function getSaveErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  return "Pengaturan belum dapat disimpan. Periksa koneksi lalu coba lagi.";
 }

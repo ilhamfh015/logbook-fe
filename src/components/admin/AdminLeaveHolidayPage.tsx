@@ -13,6 +13,7 @@ import {
 import { useAuth } from "@/components/auth/AuthProvider";
 import { canAccessAdminPage } from "@/lib/rolePermissions";
 import { Dialog } from "@/components/shared/Dialog";
+import { useToast } from "@/components/shared/ToastProvider";
 import { ApiError } from "@/services/apiClient";
 import {
   adminService,
@@ -32,13 +33,13 @@ const primaryButtonClass =
 
 export function AdminLeaveHolidayPage() {
   const { user, loading: authLoading } = useAuth();
+  const toast = useToast();
   const isAdmin = canAccessAdminPage(user?.roles);
   const [holidays, setHolidays] = useState<AdminHoliday[]>([]);
   const [talents, setTalents] = useState<AdminTalent[]>([]);
   const [leaves, setLeaves] = useState<AdminLeave[]>([]);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState("");
-  const [notice, setNotice] = useState("");
   const [holidayDate, setHolidayDate] = useState("");
   const [holidayName, setHolidayName] = useState("");
   const [leaveUserId, setLeaveUserId] = useState("");
@@ -113,16 +114,15 @@ export function AdminLeaveHolidayPage() {
 
   const handleAddHoliday = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setNotice("");
     setHolidaySaving(true);
     try {
       await adminService.addHoliday(holidayDate, holidayName.trim());
       setHolidayDate("");
       setHolidayName("");
-      setNotice("Libur nasional berhasil ditambahkan.");
+      toast.success("Libur nasional berhasil ditambahkan.");
       await loadData();
     } catch (error) {
-      setPageError(getErrorMessage(error));
+      toast.error(getActionErrorMessage(error));
     } finally {
       setHolidaySaving(false);
     }
@@ -130,9 +130,8 @@ export function AdminLeaveHolidayPage() {
 
   const handleAddLeave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setNotice("");
     if (leaveEnd < leaveStart) {
-      setPageError("Tanggal sampai tidak boleh sebelum tanggal dari.");
+      toast.error("Tanggal sampai tidak boleh sebelum tanggal dari.");
       return;
     }
 
@@ -148,10 +147,10 @@ export function AdminLeaveHolidayPage() {
       setLeaveStart("");
       setLeaveEnd("");
       setLeaveNote("");
-      setNotice("Cuti talent berhasil ditambahkan.");
+      toast.success("Cuti talent berhasil ditambahkan.");
       await loadData();
     } catch (error) {
-      setPageError(getErrorMessage(error));
+      toast.error(getActionErrorMessage(error));
     } finally {
       setLeaveSaving(false);
     }
@@ -161,19 +160,18 @@ export function AdminLeaveHolidayPage() {
     if (!deleteTarget) return;
     setDeleting(true);
     setPageError("");
-    setNotice("");
     try {
       if (deleteTarget.type === "holiday") {
         await adminService.deleteHoliday(deleteTarget.date);
-        setNotice("Libur nasional berhasil dihapus.");
+        toast.success("Libur nasional berhasil dihapus.");
       } else {
         await adminService.deleteLeave(deleteTarget.id);
-        setNotice("Data cuti berhasil dihapus.");
+        toast.success("Data cuti berhasil dihapus.");
       }
       setDeleteTarget(null);
       await loadData();
     } catch (error) {
-      setPageError(getErrorMessage(error));
+      toast.error(getActionErrorMessage(error));
     } finally {
       setDeleting(false);
     }
@@ -227,11 +225,6 @@ export function AdminLeaveHolidayPage() {
             Coba lagi
           </button>
         </div>
-      ) : null}
-      {notice ? (
-        <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-          {notice}
-        </p>
       ) : null}
 
       <div className="grid items-start gap-5 xl:grid-cols-2">
@@ -528,6 +521,11 @@ function countWorkDays(start: string, end: string, holidays: Set<string>): numbe
 function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   return "Data libur dan cuti belum dapat dimuat. Periksa koneksi lalu coba lagi.";
+}
+
+function getActionErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  return "Perubahan belum dapat disimpan. Periksa koneksi lalu coba lagi.";
 }
 
 function fetchAdminData() {

@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/layout/AppHeader";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { RolePageGuard } from "@/components/auth/RolePageGuard";
 import { ImportResult } from "@/components/admin/ImportResult";
+import { useToast } from "@/components/shared/ToastProvider";
 import { ApiError } from "@/services/apiClient";
 import {
   adminService,
@@ -15,16 +16,15 @@ import {
 
 export default function PenggunaPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const toast = useToast();
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [errorMessage, setErrorMessage] = useState("");
   const [isImporting, setIsImporting] = useState(false);
   const [importResult, setImportResult] = useState<AdminImportResponse | null>(
     null,
   );
 
   const resetResult = () => {
-    setErrorMessage("");
     setImportResult(null);
   };
 
@@ -36,7 +36,7 @@ export default function PenggunaPage() {
     if (!file.name.toLowerCase().endsWith(".csv")) {
       setSelectedFile(null);
       resetResult();
-      alert("File harus berformat CSV.");
+      toast.error("File harus berformat CSV.");
       event.target.value = "";
       return;
     }
@@ -58,7 +58,7 @@ export default function PenggunaPage() {
     resetResult();
 
     if (selectedFile.size === 0) {
-      setErrorMessage("File CSV tidak boleh kosong.");
+      toast.error("File CSV tidak boleh kosong.");
       return;
     }
 
@@ -70,8 +70,11 @@ export default function PenggunaPage() {
         fileInputRef.current.value = "";
       }
       setImportResult(result);
+      toast.success(
+        `Impor selesai: ${result.created} pengguna dibuat dan ${result.updated} diperbarui.`,
+      );
     } catch (error) {
-      setErrorMessage(
+      toast.error(
         error instanceof ApiError
           ? error.message
           : "Impor gagal. Silakan coba lagi.",
@@ -96,7 +99,6 @@ export default function PenggunaPage() {
 
   const handleFinish = () => {
     setSelectedFile(null);
-    setErrorMessage("");
     setImportResult(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -193,16 +195,6 @@ export default function PenggunaPage() {
                 </button>
               </div>
             </div>
-
-            {errorMessage ? (
-              <div
-                role="alert"
-                className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800"
-              >
-                <p className="font-semibold">Impor gagal</p>
-                <p className="mt-1">{errorMessage}</p>
-              </div>
-            ) : null}
 
             {importResult ? (
               <ImportResult

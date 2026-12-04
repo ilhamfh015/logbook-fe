@@ -12,6 +12,7 @@ import Select from "react-select";
 import { FolderKanban, LoaderCircle, RefreshCw, Trash2, X } from "lucide-react";
 import { Dialog } from "@/components/shared/Dialog";
 import { ErrorNotice } from "@/components/shared/ErrorNotice";
+import { useToast } from "@/components/shared/ToastProvider";
 import { itemsFromApiError, type ErrorItem } from "@/lib/errorItems";
 import {
   projectManagementService,
@@ -53,6 +54,7 @@ type TalentOption = {
 export function ProjectManagementPage({
   audience = "admin",
 }: ProjectManagementPageProps) {
+  const toast = useToast();
   const isAdminAudience = audience === "admin";
   const [clients, setClients] = useState<ManagedClient[]>([]);
   const [projects, setProjects] = useState<ManagedProject[]>([]);
@@ -60,7 +62,6 @@ export function ProjectManagementPage({
   const [loading, setLoading] = useState(true);
   const [loadErrors, setLoadErrors] = useState<ErrorItem[]>([]);
   const [formErrors, setFormErrors] = useState<ErrorItem[]>([]);
-  const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ManagedProject | null>(null);
@@ -180,7 +181,6 @@ export function ProjectManagementPage({
     const nextValue = option?.value ?? "";
     setProjectChoice(nextValue);
     setFormErrors([]);
-    setNotice("");
 
     if (nextValue === NEW_PROJECT_VALUE) {
       setClientChoice(
@@ -198,7 +198,6 @@ export function ProjectManagementPage({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setNotice("");
     setFormErrors([]);
 
     const validationErrors: ErrorItem[] = [];
@@ -258,7 +257,7 @@ export function ProjectManagementPage({
           selectedProject!.projectId!,
           selectedTalentIds,
         );
-        setNotice(
+        toast.success(
           `Proyek "${assigned.projectName}" berhasil ditugaskan ke ${assigned.talents.length} talent.`,
         );
       } else {
@@ -270,7 +269,7 @@ export function ProjectManagementPage({
           color: isNewClient ? color : selectedClient!.color,
           talentIds: selectedTalentIds,
         });
-        setNotice(
+        toast.success(
           `Proyek "${created.projectName}" berhasil dibuat dan ditugaskan ke ${created.talents.length} talent.`,
         );
       }
@@ -293,7 +292,6 @@ export function ProjectManagementPage({
     if (!deleteTarget) return;
 
     setDeleting(true);
-    setNotice("");
     setFormErrors([]);
     try {
       await projectManagementService.deleteProject(deleteTarget.projectId);
@@ -315,7 +313,6 @@ export function ProjectManagementPage({
     if (!unassignTarget) return;
 
     setUnassigning(true);
-    setNotice("");
     setFormErrors([]);
     try {
       await projectManagementService.unassignTalent(
@@ -373,20 +370,6 @@ export function ProjectManagementPage({
 
       <ErrorNotice items={loadErrors} variant="banner" />
       <ErrorNotice items={formErrors} variant="banner" />
-
-      {notice ? (
-        <div
-          role="status"
-          className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 shadow-sm animate-in fade-in slide-in-from-top-2"
-        >
-          <div className="rounded-full bg-emerald-200 p-1 text-emerald-700">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-          </div>
-          {notice}
-        </div>
-      ) : null}
 
       <form
         onSubmit={(event) => void handleSubmit(event)}

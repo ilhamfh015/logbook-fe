@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Dialog } from "@/components/shared/Dialog";
+import { useToast } from "@/components/shared/ToastProvider";
 import { getReviewActions } from "@/lib/reviewPermissions";
 import { REJECTION_REASON_MAX, validateRejectionReason } from "@/lib/reviewValidation";
 import { ApiError } from "@/services/apiClient";
@@ -24,13 +25,13 @@ type PendingAction = DecisionAction | "reject";
 
 export function ReviewDecisionPanel({ log, onUpdated, onReload }: ReviewDecisionPanelProps) {
   const { user } = useAuth();
+  const toast = useToast();
   const { canApprove, canReject, canApproveCorrection, reason } = getReviewActions(log, user);
   const [formOpen, setFormOpen] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
   const [validationMessage, setValidationMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [fieldErrorMessages, setFieldErrorMessages] = useState<string[]>([]);
-  const [successMessage, setSuccessMessage] = useState("");
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [dialogAction, setDialogAction] = useState<DecisionAction | null>(null);
   const requestInProgress = useRef(false);
@@ -73,7 +74,6 @@ export function ReviewDecisionPanel({ log, onUpdated, onReload }: ReviewDecision
     setPendingAction(action);
     setErrorMessage("");
     setFieldErrorMessages([]);
-    setSuccessMessage("");
 
     try {
       const updatedLog = action === "approve"
@@ -86,7 +86,7 @@ export function ReviewDecisionPanel({ log, onUpdated, onReload }: ReviewDecision
       setRejectionReason("");
       setValidationMessage("");
       setDialogAction(null);
-      setSuccessMessage(
+      toast.success(
         action === "approve"
           ? "Daily Log disetujui."
           : action === "reject"
@@ -270,11 +270,6 @@ export function ReviewDecisionPanel({ log, onUpdated, onReload }: ReviewDecision
       {errorMessage && !dialogAction && !(formOpen && canReject) ? (
         <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-5 text-slate-800">
           {errorContent}
-        </p>
-      ) : null}
-      {successMessage ? (
-        <p role="status" className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm leading-5 text-teal-900">
-          {successMessage}
         </p>
       ) : null}
 
