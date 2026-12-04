@@ -272,97 +272,110 @@ export function RingkasanPageContent() {
 
       {/* Satu rentang tanggal untuk ringkasan dan export Excel */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-            <div className="space-y-2">
-              <p className="text-sm font-semibold text-slate-700">Periode</p>
-              <div
-                className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1"
-                role="group"
-                aria-label="Pilih periode"
-              >
-                {periodOptions.map((option) => {
-                  const active = option.value === period;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => handlePeriodChange(option.value)}
-                      aria-pressed={active}
-                      className={`min-h-9 rounded-md px-4 text-sm font-semibold transition ${
-                        active
-                          ? "bg-white text-brand shadow-sm"
-                          : "text-slate-600 hover:text-slate-800"
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-end gap-4">
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-slate-700">Periode</p>
+                <div
+                  className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1"
+                  role="group"
+                  aria-label="Pilih periode"
+                >
+                  {periodOptions.map((option) => {
+                    const active = option.value === period;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => handlePeriodChange(option.value)}
+                        aria-pressed={active}
+                        className={`min-h-9 rounded-md px-4 text-sm font-semibold transition ${
+                          active
+                            ? "bg-white text-brand shadow-sm"
+                            : "text-slate-600 hover:text-slate-800"
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+
+              <label className="flex flex-col gap-2">
+                <span className="text-sm font-semibold text-slate-700">
+                  Tanggal acuan
+                </span>
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(event) => handleDateChange(event.target.value)}
+                  className="field-control min-h-10 w-full px-3 sm:w-48"
+                />
+              </label>
             </div>
 
-            <label className="flex flex-col gap-2">
-              <span className="text-sm font-semibold text-slate-700">
-                Tanggal acuan
-              </span>
-              <input
-                type="date"
-                value={date}
-                onChange={(event) => handleDateChange(event.target.value)}
-                className="field-control min-h-10 w-full px-3 sm:w-52"
-              />
-            </label>
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={useCustomRange}
+                  onChange={(event) =>
+                    handleCustomRangeToggle(event.target.checked)
+                  }
+                  className="h-4 w-4 rounded border-slate-300 text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                />
+                Gunakan rentang kustom
+              </label>
+
+              {useCustomRange ? (
+                <div className="mt-3 grid max-w-md gap-3 sm:grid-cols-2">
+                  <label className="flex flex-col gap-2">
+                    <span className="text-sm font-semibold text-slate-700">
+                      Tanggal mulai
+                    </span>
+                    <input
+                      type="date"
+                      value={startDate}
+                      max={endDate || undefined}
+                      onChange={(event) =>
+                        handleStartDateChange(event.target.value)
+                      }
+                      className="field-control min-h-10 w-full px-3"
+                    />
+                  </label>
+
+                  <label className="flex flex-col gap-2">
+                    <span className="text-sm font-semibold text-slate-700">
+                      Tanggal selesai
+                    </span>
+                    <input
+                      type="date"
+                      value={endDate}
+                      min={startDate || undefined}
+                      onChange={(event) => setEndDate(event.target.value)}
+                      className="field-control min-h-10 w-full px-3"
+                    />
+                  </label>
+                </div>
+              ) : (
+                <p className="mt-1.5 text-xs text-slate-500">
+                  Rentang otomatis mengikuti periode dan tanggal acuan di atas.
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-col gap-3">
-            <label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700">
-              <input
-                type="checkbox"
-                checked={useCustomRange}
-                onChange={(event) => handleCustomRangeToggle(event.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-              />
-              Gunakan rentang kustom
-            </label>
-
-            {useCustomRange ? (
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-                <label className="flex flex-col gap-2">
-                  <span className="text-sm font-semibold text-slate-700">
-                    Tanggal mulai
-                  </span>
-                  <input
-                    type="date"
-                    value={startDate}
-                    max={endDate || undefined}
-                    onChange={(event) => handleStartDateChange(event.target.value)}
-                    className="field-control min-h-10 w-full px-3 sm:w-48"
-                  />
-                </label>
-
-                <label className="flex flex-col gap-2">
-                  <span className="text-sm font-semibold text-slate-700">
-                    Tanggal selesai
-                  </span>
-                  <input
-                    type="date"
-                    value={endDate}
-                    min={startDate || undefined}
-                    onChange={(event) => setEndDate(event.target.value)}
-                    className="field-control min-h-10 w-full px-3 sm:w-48"
-                  />
-                </label>
-              </div>
-            ) : null}
-          </div>
-
-          <div className="flex flex-col items-stretch gap-2 sm:items-end">
-            <div className="space-y-1 sm:text-right">
-              <p className="text-sm font-semibold text-slate-700">
+            <div className="rounded-xl bg-slate-50 px-4 py-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Rentang ringkasan &amp; export
               </p>
-              <p className="text-sm text-slate-600" aria-live="polite">
+              <p
+                className="mt-1 text-sm font-semibold text-slate-700"
+                aria-live="polite"
+              >
                 {formatFullDate(rangeStart)} – {formatFullDate(rangeEnd)}
               </p>
             </div>
@@ -370,7 +383,7 @@ export function RingkasanPageContent() {
               type="button"
               onClick={handleExportExcel}
               disabled={isExporting || loading || !summary || isRangeInvalid}
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isExporting ? (
                 <LoaderCircle size={16} className="animate-spin" />
@@ -381,16 +394,14 @@ export function RingkasanPageContent() {
             </button>
           </div>
         </div>
+
         {isRangeInvalid ? (
           <p className="mt-3 text-xs text-red-600">
             Tanggal selesai harus sama atau setelah tanggal mulai.
           </p>
         ) : (
           <p className="mt-3 text-xs text-slate-500">
-            Mingguan/Bulanan dan tanggal acuan mengisi rentang otomatis. Centang{" "}
-            <span className="font-semibold">Gunakan rentang kustom</span> untuk
-            memilih tanggal mulai dan selesai sendiri. Rentang yang dipakai selalu
-            sama untuk ringkasan dan berkas Excel.
+            Data ringkasan dan berkas Excel selalu memakai rentang yang sama.
           </p>
         )}
       </section>
