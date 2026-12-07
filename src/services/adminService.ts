@@ -1,5 +1,4 @@
-
-import { apiFetch } from "@/services/apiClient";
+﻿import { apiFetch } from "@/services/apiClient";
 import type {
   AdminDailyLogDto,
   DailyLogDecisionResponse,
@@ -49,8 +48,26 @@ export type AdminDailyLogFilters = {
 /** Aksi keputusan Daily Log yang boleh dilakukan Admin. */
 export type AdminDailyLogDecision = "approve" | "reject" | "approve-revision";
 
+export type AdminSupervisorTeamMember = {
+  userId: number;
+  fullName: string;
+  email: string;
+  jenis: string | null;
+};
+
+export type AdminSupervisorTeam = {
+  supervisorId: number;
+  supervisorName: string;
+  supervisorEmail: string;
+  supervisorJenis: string | null;
+  teamSize: number;
+  members: AdminSupervisorTeamMember[];
+};
+
 export const adminService = {
   getTalentOptions: () => apiFetch<AdminTalent[]>("/api/admin/users"),
+
+  getSupervisorTeams: () => apiFetch<AdminSupervisorTeam[]>("/api/admin/supervisors"),
 
   importUsers: (file: File) => {
     const formData = new FormData();

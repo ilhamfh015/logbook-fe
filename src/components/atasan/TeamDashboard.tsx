@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { ErrorNotice } from "@/components/shared/ErrorNotice";
 import { FocusTrap } from "@/components/shared/FocusTrap";
+import { SupervisorTeamsPanel } from "@/components/admin/SupervisorTeamsPanel";
 import { itemsFromApiError } from "@/lib/errorItems";
 import {
   mapPendingDaysByUser,
@@ -279,6 +280,8 @@ export function TeamDashboard({
           ) : null}
         </div>
       </section>
+
+      {isAdminAudience ? <SupervisorTeamsPanel /> : null}
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
