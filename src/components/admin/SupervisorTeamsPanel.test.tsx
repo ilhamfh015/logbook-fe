@@ -36,8 +36,9 @@ describe("SupervisorTeamsPanel", () => {
     expect(await screen.findByText("Budi Atasan")).toBeInTheDocument();
     expect(screen.getByText("budi@contoh.id")).toBeInTheDocument();
     expect(screen.getByText("Ani Talent")).toBeInTheDocument();
+    expect(screen.getByText("ani@contoh.id")).toBeInTheDocument();
     expect(screen.getByText("Cici Talent")).toBeInTheDocument();
-    expect(screen.getByText("2")).toBeInTheDocument();
+    expect(screen.getByText("2 anggota")).toBeInTheDocument();
   });
 
   it("menampilkan pesan kosong saat tidak ada atasan", async () => {
