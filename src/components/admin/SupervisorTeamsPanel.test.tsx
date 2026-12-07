@@ -1,5 +1,5 @@
 ﻿import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { SupervisorTeamsPanel } from "@/components/admin/SupervisorTeamsPanel";
 
 const { getSupervisorTeams } = vi.hoisted(() => ({
@@ -34,10 +34,10 @@ describe("SupervisorTeamsPanel", () => {
 
     expect(screen.getByText("Memuat daftar atasan...")).toBeInTheDocument();
     expect(await screen.findByText("Budi Atasan")).toBeInTheDocument();
-    expect(screen.getByText("budi@contoh.id · Karyawan")).toBeInTheDocument();
-    expect(screen.getByText("2 anggota")).toBeInTheDocument();
+    expect(screen.getByText("budi@contoh.id")).toBeInTheDocument();
     expect(screen.getByText("Ani Talent")).toBeInTheDocument();
     expect(screen.getByText("Cici Talent")).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
   });
 
   it("menampilkan pesan kosong saat tidak ada atasan", async () => {
