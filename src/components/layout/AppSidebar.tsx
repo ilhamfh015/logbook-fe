@@ -216,14 +216,7 @@ export function AppSidebar({ activeItem = "logbook" }: AppSidebarProps) {
             ) : null}
           </nav>
 
-          {isAtasanPage && (
-            <div className="mt-auto border-t border-slate-200 pt-4">
-              <p className="text-sm font-semibold text-slate-800">
-                Akun Atasan
-              </p>
-              <p className="text-xs text-slate-500">Atasan</p>
-            </div>
-          )}
+
         </div>
       </aside>
 
