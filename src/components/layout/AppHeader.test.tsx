@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+﻿import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppHeader } from "@/components/layout/AppHeader";
@@ -17,6 +17,11 @@ const routerMocks = vi.hoisted(() => ({
   push: vi.fn(),
 }));
 
+const notificationMocks = vi.hoisted(() => ({
+  list: vi.fn(async () => ({ unreadCount: 0, items: [] })),
+  markAllRead: vi.fn(async () => ({ ok: true })),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => routerMocks,
   usePathname: () => "/",
@@ -26,9 +31,14 @@ vi.mock("@/components/auth/AuthProvider", () => ({
   useAuth: () => ({ user: authMocks.user, logout: authMocks.logout }),
 }));
 
+vi.mock("@/services/notificationService", () => ({
+  notificationService: notificationMocks,
+}));
+
 describe("AppHeader notifikasi", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    notificationMocks.list.mockResolvedValue({ unreadCount: 0, items: [] });
   });
 
   it("menampilkan tombol notifikasi dengan aria-expanded false", () => {
@@ -44,7 +54,7 @@ describe("AppHeader notifikasi", () => {
     await user.click(screen.getByRole("button", { name: "Notifikasi" }));
 
     expect(screen.getByRole("button", { name: "Notifikasi" })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Belum ada notifikasi baru.")).toBeInTheDocument();
+    expect(await screen.findByText("Belum ada notifikasi baru.")).toBeInTheDocument();
   });
 
   it("menutup panel saat tombol diklik lagi", async () => {
@@ -52,6 +62,7 @@ describe("AppHeader notifikasi", () => {
     render(<AppHeader />);
 
     await user.click(screen.getByRole("button", { name: "Notifikasi" }));
+    await screen.findByText("Belum ada notifikasi baru.");
     await user.click(screen.getByRole("button", { name: "Notifikasi" }));
 
     expect(screen.getByRole("button", { name: "Notifikasi" })).toHaveAttribute("aria-expanded", "false");
@@ -63,7 +74,7 @@ describe("AppHeader notifikasi", () => {
     render(<AppHeader />);
 
     await user.click(screen.getByRole("button", { name: "Notifikasi" }));
-    expect(screen.getByText("Belum ada notifikasi baru.")).toBeInTheDocument();
+    expect(await screen.findByText("Belum ada notifikasi baru.")).toBeInTheDocument();
 
     await user.pointer({ keys: "[MouseLeft]", target: document.body });
 
@@ -77,17 +88,22 @@ describe("AppHeader notifikasi dan menu akun", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     authMocks.user.roles = ["TALENT"];
+    notificationMocks.list.mockResolvedValue({ unreadCount: 0, items: [] });
   });
 
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it("menutup panel notifikasi otomatis setelah 3,5 detik", () => {
+  it("menutup panel notifikasi otomatis setelah 3,5 detik", async () => {
     vi.useFakeTimers();
     render(<AppHeader />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Notifikasi" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Notifikasi" }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
     expect(screen.getByText("Belum ada notifikasi baru.")).toBeInTheDocument();
 
     act(() => {
@@ -102,6 +118,7 @@ describe("AppHeader notifikasi dan menu akun", () => {
     render(<AppHeader />);
 
     await user.click(screen.getByRole("button", { name: "Notifikasi" }));
+    await screen.findByText("Belum ada notifikasi baru.");
     await user.click(screen.getByRole("button", { name: "Menu akun Budi Santoso" }));
 
     expect(screen.queryByText("Belum ada notifikasi baru.")).not.toBeInTheDocument();
